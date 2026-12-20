@@ -1,0 +1,58 @@
+name: Job Monitor
+
+on:
+  # Run it by hand any time: repo -> Actions tab -> "Job Monitor" -> "Run workflow"
+  workflow_dispatch:
+
+  # Three automatic runs a day. GitHub cron is always UTC.
+  #   13:17 UTC = morning    (8:17 AM Eastern / 5:17 AM Pacific, standard time)
+  #   18:17 UTC = afternoon  (1:17 PM Eastern / 10:17 AM Pacific)
+  #   23:17 UTC = evening    (6:17 PM Eastern / 3:17 PM Pacific)
+  # Change the hours below to shift them. (Runs can start a few minutes late when GitHub is busy.)
+  schedule:
+    - cron: "17 13 * * *"
+    - cron: "17 18 * * *"
+    - cron: "17 23 * * *"
+
+permissions:
+  contents: write        # needed to commit output/jobs.xlsx back to the repo
+
+# Never let two runs overlap (avoids push conflicts)
+concurrency:
+  group: job-monitor
+  cancel-in-progress: false
+
+jobs:
+  run-monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Writes output/jobs.xlsx, replacing the previous file.
+      # If every company fails, the old file is left untouched and this step fails.
+      - name: Fetch jobs and build Excel
+        run: python -m jobmon
+
+      - name: Commit the new Excel file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add output/jobs.xlsx
+          if git diff --staged --quiet; then
+            echo "Excel file unchanged - nothing to commit."
+          else
+            git commit -m "Update jobs ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git pull --rebase --autostash
+            git push
+          fi

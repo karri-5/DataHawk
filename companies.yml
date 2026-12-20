@@ -1,0 +1,50 @@
+# ---------------------------------------------------------------------------
+# COMPANIES TO MONITOR  (edit freely - this is the only list the bot reads)
+#
+# Easiest way to add a company: paste the URL of its OFFICIAL careers/job board.
+# The platform (ATS) is detected from the URL. Supported URL shapes:
+#
+#   Greenhouse       https://boards.greenhouse.io/<slug>   or  https://job-boards.greenhouse.io/<slug>
+#   Lever            https://jobs.lever.co/<slug>
+#   Ashby            https://jobs.ashbyhq.com/<slug>
+#   SmartRecruiters  https://jobs.smartrecruiters.com/<Slug>
+#   Workday          https://<tenant>.wd<N>.myworkdayjobs.com/<SiteName>
+#
+# Tip: open the company's careers page, click any job, and look at the address
+# bar - it usually reveals the platform and slug.
+#
+# If a company's careers page is NOT on one of these platforms (a fully custom
+# site), it can't be read by this bot; it will show up as "unsupported" in the
+# Run Summary sheet.
+#
+# Optional per-company keys:
+#   enabled: false      skip it without deleting the line
+#   ats / slug / host / tenant / site / region   explicit settings instead of url
+#
+# Check your list any time with:   python -m jobmon --check
+# ---------------------------------------------------------------------------
+companies:
+  # --- Greenhouse ---
+  - {name: Stripe,    url: "https://boards.greenhouse.io/stripe"}
+  - {name: Databricks, url: "https://boards.greenhouse.io/databricks"}
+  - {name: MongoDB,   url: "https://boards.greenhouse.io/mongodb"}
+  - {name: Datadog,   url: "https://boards.greenhouse.io/datadog"}
+  - {name: Airbnb,    url: "https://boards.greenhouse.io/airbnb"}
+  - {name: Coinbase,  url: "https://boards.greenhouse.io/coinbase"}
+
+  # --- Ashby ---
+  - {name: OpenAI,    url: "https://jobs.ashbyhq.com/openai"}
+  - {name: Snowflake, url: "https://jobs.ashbyhq.com/snowflake"}
+  - {name: Notion,    url: "https://jobs.ashbyhq.com/notion"}
+
+  # --- Workday ---
+  - {name: NVIDIA,     url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"}
+  - {name: Mastercard, url: "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers"}
+  - {name: Visa,       url: "https://visa.wd5.myworkdayjobs.com/Visa"}
+  - {name: Salesforce, url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
+  - {name: Adobe,      url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"}
+  - {name: Cisco,      url: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"}
+
+  # --- Add yours below ---
+  # - {name: Example Co, url: "https://jobs.lever.co/example"}
+  # - {name: Another Co, url: "https://example.wd1.myworkdayjobs.com/Careers", enabled: false}

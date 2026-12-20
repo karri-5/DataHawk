@@ -77,7 +77,8 @@ first place to look if a company seems to return too few (or too many) jobs.
    "Preferred / Nice to have / Bonus" or marked "a plus" is ignored, so "Preferred: 8+ years" never hides a job.
    Kept when the required minimum is <= `max_years` (6) and the range reaches `min_years` (1).
    Postings that state no years are kept and flagged `Not specified` (`include_unspecified`).
-5. **Sponsorship** is a column, not a filter. To also drop some, set e.g. `exclude_labels: ["No sponsorship"]`.
+5. **Recent postings** - by default, only jobs posted today, yesterday, or two calendar days ago are kept. Change `settings.posted_within_days` in `rules.yml`; use `null` to disable the filter. Postings without a date are dropped while the filter is enabled.
+6. **Sponsorship** is a column, not a filter. To also drop some, set e.g. `exclude_labels: ["No sponsorship"]`.
 
 ## Schedule
 

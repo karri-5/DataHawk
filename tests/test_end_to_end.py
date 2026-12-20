@@ -142,6 +142,7 @@ class FakeSession:
 @pytest.fixture()
 def rules():
     r = load_rules(ROOT / "rules.yml")
+    r.posted_within_days = None       # these fixtures cover filters with intentionally older dates
     r.detail_delay = 0
     r.workday_delay = 0
     r.workday_terms = ["data engineer", "etl"]

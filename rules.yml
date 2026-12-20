@@ -17,6 +17,7 @@ settings:
   workers: 6                         # companies fetched in parallel
   http_timeout: 25                   # seconds per request
   max_detail_fetches_per_company: 150  # Workday / SmartRecruiters need one extra request per job
+  posted_within_days: 2               # keep today, yesterday, and the date two days ago; null disables
   detail_delay_seconds: 0.4          # politeness delay between those requests
   workday_delay_seconds: 1.0         # politeness delay between Workday list requests
   workday_max_jobs_per_search: 100   # per search term, per company

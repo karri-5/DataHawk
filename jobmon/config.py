@@ -118,6 +118,7 @@ class Rules:
     workday_delay: float = 1.0
     workday_max_jobs: int = 100
     workday_terms: list[str] = field(default_factory=list)
+    posted_within_days: Optional[int] = 2
     # location / employment
     include_unknown_location: bool = True
     blocked_employment: list[re.Pattern] = field(default_factory=list)
@@ -148,6 +149,12 @@ def load_rules(path: str | Path) -> Rules:
     emp = d.get("employment") or {}
     loc = d.get("location") or {}
 
+    posted_within_days = s.get("posted_within_days", 2)
+    if posted_within_days is not None:
+        posted_within_days = int(posted_within_days)
+        if posted_within_days < 0:
+            raise ConfigError("settings.posted_within_days must be >= 0 or null")
+
     r = Rules(
         workers=int(s.get("workers", 6)),
         http_timeout=int(s.get("http_timeout", 25)),
@@ -156,6 +163,7 @@ def load_rules(path: str | Path) -> Rules:
         workday_delay=float(s.get("workday_delay_seconds", 1.0)),
         workday_max_jobs=int(s.get("workday_max_jobs_per_search", 100)),
         workday_terms=[str(t) for t in (s.get("workday_search_terms") or ["data"])],
+        posted_within_days=posted_within_days,
         include_unknown_location=bool(loc.get("include_unknown_location", True)),
         blocked_employment=[_rx(p) for p in emp.get("blocked_employment_types") or []],
         exclude_title=[_rx(p) for p in d.get("exclude_title_patterns") or []],

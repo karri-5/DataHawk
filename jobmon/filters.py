@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Optional
 
 from .config import Rules
@@ -18,6 +19,20 @@ def employment_blocked(employment: str, rules: Rules) -> bool:
 
 def title_is_candidate(title: str, rules: Rules) -> bool:
     return any(rx.search(title) for rx in rules.candidate_title)
+
+
+def posted_within_days(posted: Optional[date], rules: Rules, today: Optional[date] = None) -> bool:
+    """Return whether a posting is within the configured inclusive calendar-date window.
+
+    A missing date cannot be verified as recent, so it is rejected when this filter is enabled.
+    Set ``settings.posted_within_days`` to ``null`` to disable the filter.
+    """
+    if rules.posted_within_days is None:
+        return True
+    if posted is None:
+        return False
+    today = today or date.today()
+    return today - timedelta(days=rules.posted_within_days) <= posted <= today
 
 
 # ================================================================ relevance ===

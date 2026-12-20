@@ -35,6 +35,8 @@ def _drop(res: CompanyResult, why: str) -> None:
 # ----------------------------------------------------------- one job -> row ---
 def evaluate_job(job: Job, rules: Rules) -> tuple[Optional[Row], str]:
     """Runs a job (with description loaded) through every rule. Returns (row, '') or (None, why)."""
+    if not F.posted_within_days(job.posted, rules):
+        return None, "posted more than configured days ago"
     keep, us_locs = evaluate_locations(job.locations, job.country_hint, rules.include_unknown_location)
     if not keep:
         return None, "not US"
@@ -90,6 +92,9 @@ def process_company(company: Company, rules: Rules, log: Callable[[str], None]) 
     survivors: list[tuple[Job, bool]] = []     # (job, title_is_strong)
     for job in jobs:
         if not job.title or not job.url:
+            continue
+        if job.posted is not None and not F.posted_within_days(job.posted, rules):
+            _drop(res, "posted more than configured days ago")
             continue
         if F.title_excluded(job.title, rules):
             _drop(res, "excluded title / not full-time")

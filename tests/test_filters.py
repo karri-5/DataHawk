@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from datetime import date, timedelta
 
 from jobmon.config import load_rules, detect_ats, ConfigError
 from jobmon import filters as F
@@ -14,6 +15,25 @@ RULES = load_rules(ROOT / "rules.yml")
 # ------------------------------------------------------------- experience ---
 def exp(text):
     return F.check_experience(text, RULES)
+
+
+def test_posted_within_two_days_is_inclusive():
+    today = date(2026, 12, 20)
+    assert F.posted_within_days(today, RULES, today)
+    assert F.posted_within_days(today - timedelta(days=2), RULES, today)
+    assert not F.posted_within_days(today - timedelta(days=3), RULES, today)
+
+
+def test_posted_within_two_days_rejects_missing_date():
+    assert not F.posted_within_days(None, RULES, date(2026, 12, 20))
+
+
+def test_posted_filter_can_be_disabled():
+    RULES.posted_within_days = None
+    try:
+        assert F.posted_within_days(None, RULES, date(2026, 12, 20))
+    finally:
+        RULES.posted_within_days = 2
 
 
 def test_required_range_ok():

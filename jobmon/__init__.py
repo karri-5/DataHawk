@@ -1,3 +1,2 @@
-"""job-monitor: reads official career-site job feeds, filters for US full-time data roles,
-and writes the matches to an Excel file."""
-__version__ = "2.0.0"
+"""DataHawk: stateful, profile-aware job discovery from official career feeds."""
+__version__ = "2.1.0"

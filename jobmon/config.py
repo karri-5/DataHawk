@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 from urllib.parse import parse_qs, urlparse
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
@@ -27,6 +29,9 @@ class Company:
     site: str = ""        # workday
     region: str = ""      # lever: "eu" for api.eu.lever.co
     enabled: bool = True
+    company_id: str = ""
+    industry: str = ""
+    priority: str = "normal"
     error: str = ""       # set when the entry can't be understood (shown in the Run Summary)
 
 
@@ -36,20 +41,20 @@ def detect_ats(url: str) -> dict:
     host = (u.netloc or "").lower()
     parts = [p for p in u.path.split("/") if p]
 
-    if host.endswith("greenhouse.io"):
+    if (host == "greenhouse.io" or host.endswith(".greenhouse.io")):
         slug = (parse_qs(u.query).get("for") or [""])[0] or (parts[0] if parts else "")
         if slug and slug not in ("embed",):
             return {"ats": "greenhouse", "slug": slug}
-    elif host.endswith("lever.co"):
+    elif (host == "lever.co" or host.endswith(".lever.co")):
         if parts:
             return {"ats": "lever", "slug": parts[0], "region": "eu" if ".eu." in host else ""}
-    elif host.endswith("ashbyhq.com"):
+    elif (host == "ashbyhq.com" or host.endswith(".ashbyhq.com")):
         if parts:
             return {"ats": "ashby", "slug": parts[0]}
-    elif host.endswith("smartrecruiters.com"):
+    elif (host == "smartrecruiters.com" or host.endswith(".smartrecruiters.com")):
         if parts:
             return {"ats": "smartrecruiters", "slug": parts[0]}
-    elif host.endswith("myworkdayjobs.com"):
+    elif (host == "myworkdayjobs.com" or host.endswith(".myworkdayjobs.com")):
         site = next((p for p in parts if not _LOCALE.match(p) and p.lower() not in ("job", "jobs")), "")
         if site:
             return {"ats": "workday", "host": host, "tenant": host.split(".")[0], "site": site}
@@ -67,11 +72,17 @@ def load_companies(path: str | Path) -> list[Company]:
         if not isinstance(e, dict) or not e.get("name"):
             out.append(Company(name=f"(entry {i})", error="each entry needs at least a 'name'"))
             continue
-        c = Company(name=str(e["name"]).strip(), enabled=bool(e.get("enabled", True)))
+        c = Company(name=str(e["name"]).strip(), enabled=bool(e.get("enabled", True)),
+                    company_id=str(e.get("id") or e["name"]).strip().casefold(),
+                    industry=str(e.get("industry", "")), priority=str(e.get("priority", "normal")))
         try:
             info: dict = {}
             if e.get("url"):
-                info = detect_ats(str(e["url"]))
+                try:
+                    info = detect_ats(str(e["url"]))
+                except ConfigError:
+                    if not e.get("ats"):
+                        raise
             for key in ("ats", "slug", "host", "tenant", "site", "region"):
                 if e.get(key):
                     info[key] = str(e[key]).strip()
@@ -83,6 +94,8 @@ def load_companies(path: str | Path) -> list[Company]:
             c.region = info.get("region", "")
             if c.ats not in SUPPORTED_ATS:
                 raise ConfigError(f"set 'url' or 'ats' (one of {', '.join(SUPPORTED_ATS)})")
+            if c.ats == "workday" and c.host and not re.fullmatch(r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com", c.host, re.I):
+                raise ConfigError("invalid Workday host")
             if c.ats == "workday" and not (c.host and c.tenant and c.site):
                 raise ConfigError("Workday needs host, tenant and site (or just the careers url)")
             if c.ats != "workday" and not c.slug:
@@ -90,6 +103,9 @@ def load_companies(path: str | Path) -> list[Company]:
         except ConfigError as ex:
             c.error = str(ex)
         out.append(c)
+    ids = [c.company_id for c in out if c.company_id]
+    if len(ids) != len(set(ids)):
+        raise ConfigError("duplicate company IDs; use distinct stable id values")
     return out
 
 
@@ -119,6 +135,15 @@ class Rules:
     workday_max_jobs: int = 100
     workday_terms: list[str] = field(default_factory=list)
     posted_within_days: Optional[int] = 2
+    timezone: str = "America/Phoenix"
+    workday_workers: int = 2
+    max_retry_wait: int = 60
+    detail_cache_hours: int = 24
+    max_unseen_days: int = 7
+    now: Optional[datetime] = None
+    stretch_years: int = 1
+    profile: dict = field(default_factory=dict)
+    excluded_role_patterns: list[re.Pattern] = field(default_factory=list)
     # location / employment
     include_unknown_location: bool = True
     blocked_employment: list[re.Pattern] = field(default_factory=list)
@@ -164,6 +189,13 @@ def load_rules(path: str | Path) -> Rules:
         workday_max_jobs=int(s.get("workday_max_jobs_per_search", 100)),
         workday_terms=[str(t) for t in (s.get("workday_search_terms") or ["data"])],
         posted_within_days=posted_within_days,
+        timezone=str(s.get("timezone", "America/Phoenix")),
+        workday_workers=int(s.get("workday_workers", 2)),
+        max_retry_wait=int(s.get("max_retry_wait_seconds", 60)),
+        detail_cache_hours=int(s.get("detail_cache_hours", 24)),
+        max_unseen_days=int(s.get("max_unseen_days", 7)),
+        stretch_years=int(exp.get("stretch_years", 1)),
+        excluded_role_patterns=[_rx(p) for p in rel.get("excluded_role_patterns") or []],
         include_unknown_location=bool(loc.get("include_unknown_location", True)),
         blocked_employment=[_rx(p) for p in emp.get("blocked_employment_types") or []],
         exclude_title=[_rx(p) for p in d.get("exclude_title_patterns") or []],
@@ -181,4 +213,30 @@ def load_rules(path: str | Path) -> Rules:
         citizen_only=[_rx(p) for p in sp.get("citizen_only_patterns") or []],
         sponsor_available=[_rx(p) for p in sp.get("available_patterns") or []],
     )
+    try:
+        ZoneInfo(r.timezone)
+    except ZoneInfoNotFoundError as ex:
+        raise ConfigError(f"invalid timezone: {r.timezone}") from ex
+    if min(r.workers, r.workday_workers, r.http_timeout, r.workday_max_jobs) < 1 or min(r.detail_delay, r.workday_delay, r.max_retry_wait, r.max_detail_fetches, r.detail_cache_hours, r.max_unseen_days, r.stretch_years) < 0:
+        raise ConfigError("invalid worker, timeout, delay, or limit settings")
+    if r.min_years < 0 or r.max_years < r.min_years:
+        raise ConfigError("invalid experience bounds")
     return r
+
+
+def load_profile(path: str | Path) -> dict:
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    p = raw.get("profile", raw)
+    if not isinstance(p, dict):
+        raise ConfigError("profile.yml must contain a profile mapping")
+    for key in ("preferred_industries", "preferred_locations", "technical_skills"):
+        if not isinstance(p.get(key, []), list) or not all(isinstance(x, str) for x in p.get(key, [])):
+            raise ConfigError(f"profile.{key} must be a list of strings")
+    years = p.get("experience_years", 6)
+    if not isinstance(years, int) or years < 0:
+        raise ConfigError("profile.experience_years must be a nonnegative integer")
+    weights = p.get("weights", {})
+    if weights and (set(weights) != {"role", "skills", "experience", "industry", "sponsorship", "location"}
+                    or any(not isinstance(v, (int, float)) or v < 0 for v in weights.values()) or sum(weights.values()) != 100):
+        raise ConfigError("profile.weights must contain six nonnegative weights totaling 100")
+    return p

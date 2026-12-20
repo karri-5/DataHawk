@@ -18,11 +18,13 @@ def employment_blocked(employment: str, rules: Rules) -> bool:
 
 
 def title_is_candidate(title: str, rules: Rules) -> bool:
-    return any(rx.search(title) for rx in rules.candidate_title)
+    return any(rx.search(title) for rx in rules.candidate_title + rules.title_match)
 
 
 def posted_within_days(posted: Optional[date], rules: Rules, today: Optional[date] = None) -> bool:
-    """Return whether a posting is within the configured inclusive calendar-date window.
+    """Legacy calendar date helper used for approximate-date checks only.
+
+    Production reporting uses dates.recent_status with timestamp provenance.
 
     A missing date cannot be verified as recent, so it is rejected when this filter is enabled.
     Set ``settings.posted_within_days`` to ``null`` to disable the filter.
@@ -69,7 +71,7 @@ _WORD_NUM = re.compile(r"\b(" + "|".join(_NUM_WORDS) + r")\b(?:\s*\(\s*\d+\s*\))
 
 # "3+ years", "3 or more years", "at least 3 years", "3-5 years", "3 to 5 years", "5 yrs"
 _YEARS = re.compile(
-    r"(?<![\d.])(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|—|to)\s*(\d{1,2}))?\s*(?:\+|plus)?\s*"
+    r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*(?:\+|plus)?\s*(?:(?:-|–|—|to)\s*(\d{1,2}(?:\.\d+)?))?\s*(?:\+|plus)?\s*"
     r"(?:or\s+more\s+)?(?:years?|yrs?)\b",
     re.I,
 )
@@ -119,7 +121,8 @@ def _looks_like_heading(line: str) -> bool:
 class Experience:
     status: str                 # "ok" | "skip"
     label: str                  # text for the Excel column
-    required: Optional[tuple[int, int]] = None
+    required: Optional[tuple[float, float]] = None
+    fit: str = "Unknown"
 
 
 def _optional_in_line(line: str, m: re.Match) -> bool:
@@ -131,8 +134,8 @@ def _optional_in_line(line: str, m: re.Match) -> bool:
 def parse_experience(text: Optional[str]):
     """Returns (required, preferred): each a list of (low, high) year mentions.
     Mentions under 'Preferred / Nice to have / Bonus' headers, or marked 'a plus', are preferred."""
-    required: list[tuple[int, int]] = []
-    preferred: list[tuple[int, int]] = []
+    required: list[tuple[float, float]] = []
+    preferred: list[tuple[float, float]] = []
     if not text:
         return required, preferred
     state, explicit_req = "req", False
@@ -150,8 +153,8 @@ def parse_experience(text: Optional[str]):
             window = line[max(0, m.start() - 110): m.end() + 110].lower()
             if "experience" not in window and "exp." not in window and not explicit_req:
                 continue
-            lo = int(m.group(1))
-            hi = int(m.group(2)) if m.group(2) else lo
+            lo = float(m.group(1))
+            hi = float(m.group(2)) if m.group(2) else lo
             if hi < lo or lo > 15:               # "25 years in business" style blurbs
                 continue
             if re.search(r"\b(within|after|every|last|past|next|over\s+the)\s*$", line[max(0, m.start() - 12): m.start()], re.I):
@@ -162,23 +165,40 @@ def parse_experience(text: Optional[str]):
 
 
 def _fmt(lo: int, hi: int) -> str:
-    return f"{lo}-{hi} years" if hi > lo else f"{lo}+ years"
+    return f"{lo:g}-{hi:g} years" if hi > lo else f"{lo:g}+ years"
 
 
 def check_experience(text: Optional[str], rules: Rules) -> Experience:
     required, preferred = parse_experience(text)
-    if required:
-        lo, hi = max(required, key=lambda r: (r[0], r[1]))   # the most demanding required mention
+    # Alternatives must be grounded in an explicit education/experience clause.
+    # Keep conditional roles for manual review rather than equating degrees.
+    conditional = []
+    if text:
+        for line in text.splitlines():
+            if re.search(r"\bor\b", line, re.I) and re.search(r"bachelor|master|ph\.?d|degree|equivalent", line, re.I):
+                vals, _ = parse_experience("Requirements:\n" + line)
+                if len(vals) >= 2 and all(v in required for v in vals):
+                    for v in vals:
+                        required.remove(v)
+                    best = min(vals, key=lambda v: v[0])
+                    conditional.append((best, " or ".join(_fmt(*v) for v in vals)))
+    if required or conditional:
+        pairs = required + [v for v, _ in conditional]
+        lo, hi = max(pairs, key=lambda r: (r[0], r[1]))
         label = _fmt(lo, hi)
-        if lo > rules.max_years or hi < rules.min_years:
-            return Experience("skip", label, (lo, hi))
-        return Experience("ok", label, (lo, hi))
+        if conditional:
+            label = "; ".join([_fmt(*v) for v in required] + [label for _, label in conditional])
+        if lo > rules.max_years + rules.stretch_years or hi < rules.min_years:
+            return Experience("skip", label, (lo, hi), "Not a fit")
+        if conditional:
+            return Experience("ok", label, (lo, hi), "Conditional fit")
+        fit = "Stretch opportunity" if lo > rules.max_years else "Strong fit"
+        return Experience("ok", label, (lo, hi), fit)
+    label = "Not specified"
     if preferred:
         lo, hi = max(preferred, key=lambda r: (r[0], r[1]))
-        label = f"Not specified (preferred: {_fmt(lo, hi)})"
-    else:
-        label = "Not specified"
-    return Experience("ok" if rules.include_unspecified else "skip", label, None)
+        label += f" (preferred: {_fmt(lo, hi)})"
+    return Experience("ok" if rules.include_unspecified else "skip", label, None, "Unknown")
 
 
 # ============================================================== sponsorship ===
@@ -186,9 +206,12 @@ NO_SPONSOR = "No sponsorship"
 CITIZEN_ONLY = "US citizen / PR only"
 AVAILABLE = "Sponsorship available"
 NOT_MENTIONED = "Not mentioned"
+TRANSFER = "H-1B transfer mentioned"
+CONDITIONAL = "Eligibility review"
+UNAVAILABLE = "Description unavailable"
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
-_SPONSOR_WORD = re.compile(r"sponsor|citizen|permanent\s+resident|green\s+card|clearance|export\s+control", re.I)
+_SPONSOR_WORD = re.compile(r"sponsor|citizen|permanent\s+resident|green\s+card|clearance|export\s+control|h-?1b|visa", re.I)
 _VISA_CONTEXT = re.compile(r"visa|sponsorship|immigration|h-?1b|work\s+(authori|permit)|employment", re.I)
 
 
@@ -209,10 +232,17 @@ def detect_sponsorship(text: Optional[str], rules: Rules) -> Sponsorship:
         if not sent or not _SPONSOR_WORD.search(sent):
             continue
         low = sent.lower()
-        if any(rx.search(low) for rx in rules.no_sponsor):
+        if re.search(r"\b(?:event|conference|charity|sports|marketing)\b", low) and not re.search(r"visa|h-?1b|immigration|work authori|work permit", low):
+            continue
+        negated_requirement = re.search(r"\b(?:no (?:visa )?sponsorship (?:is )?(?:needed|required)|sponsorship (?:is )?not (?:needed|required)|(?:do not|does not|will not) require (?:visa )?sponsorship)\b", low)
+        if not negated_requirement and any(rx.search(low) for rx in rules.no_sponsor):
             found.setdefault(NO_SPONSOR, sent)
-        if any(rx.search(low) for rx in rules.citizen_only):
+        if not re.search(r"citizen(?:ship)? (?:is )?not (?:required|necessary)", low) and any(rx.search(low) for rx in rules.citizen_only):
             found.setdefault(CITIZEN_ONLY, sent)
+        if re.search(r"\bh-?1b\b.{0,35}\btransfer|\btransfer\w*\b.{0,35}\bh-?1b\b", low) and re.search(r"\b(sponsor|support|accept|consider|offer|available)\w*\b", low):
+            found.setdefault(TRANSFER, sent)
+        if re.search(r"\b(clearance|export control|unrestricted work authori[sz]ation)\b", low):
+            found.setdefault(CONDITIONAL, sent)
         if _VISA_CONTEXT.search(low) and any(rx.search(low) for rx in rules.sponsor_available):
             if not any(rx.search(low) for rx in rules.no_sponsor):
                 found.setdefault(AVAILABLE, sent)
@@ -220,9 +250,13 @@ def detect_sponsorship(text: Optional[str], rules: Rules) -> Sponsorship:
     restrictive = [k for k in (NO_SPONSOR, CITIZEN_ONLY) if k in found]
     if restrictive:
         note = found[restrictive[0]]
-        return Sponsorship(" + ".join(restrictive), note[:220], 2 + len(restrictive) - 1)
+        return Sponsorship(" + ".join(restrictive), note[:500], 2 + len(restrictive) - 1)
+    if TRANSFER in found:
+        return Sponsorship(TRANSFER, found[TRANSFER][:500], 1)
     if AVAILABLE in found:
-        return Sponsorship(AVAILABLE, found[AVAILABLE][:220], 1)
+        return Sponsorship(AVAILABLE, found[AVAILABLE][:500], 1)
+    if CONDITIONAL in found:
+        return Sponsorship(CONDITIONAL, found[CONDITIONAL][:500], 0)
     return Sponsorship(NOT_MENTIONED, "", 0)
 
 

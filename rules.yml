@@ -9,23 +9,27 @@
 #   2. Full-time only     (blocked_employment_types + exclude_title_patterns)
 #   3. Data-related       (relevance: title match OR description score)
 #   4. Experience         (required years must fit min_years..max_years)
-#   5. Sponsorship        (never filters by default - it is added as a column)
-# Then the same role in several cities is merged into one row.
+#   5. Sponsorship        (exclude explicit restrictions, keep unknown)
+# Then only identical official requisition IDs are consolidated.
 # ---------------------------------------------------------------------------
 
 settings:
   workers: 6                         # companies fetched in parallel
   http_timeout: 25                   # seconds per request
   max_detail_fetches_per_company: 150  # Workday / SmartRecruiters need one extra request per job
-  posted_within_days: 2               # keep today, yesterday, and the date two days ago; null disables
+  posted_within_days: 2               # rolling 48 hours; uncertain dates go to Date Review
+  timezone: America/Phoenix
+  workday_workers: 2
+  max_retry_wait_seconds: 60
+  detail_cache_hours: 24
+  max_unseen_days: 7
   detail_delay_seconds: 0.4          # politeness delay between those requests
   workday_delay_seconds: 1.0         # politeness delay between Workday list requests
-  workday_max_jobs_per_search: 100   # per search term, per company
+  workday_max_jobs_per_search: 300   # per search term, per company
   # Workday has no "list everything" call that is cheap, so we search by these
   # words and merge the results. Add words here to widen the net.
   workday_search_terms:
     - data engineer
-    - data
     - etl
     - analytics
     - metadata
@@ -33,7 +37,8 @@ settings:
     - steward
     - machine learning
     - platform engineer
-    - software engineer
+    - cloud engineer
+    - data platform
 
 # ------------------------------- 1. LOCATION ---------------------------------
 location:
@@ -68,7 +73,8 @@ exclude_title_patterns:
   - '\bcontract(or)?\b'
   - '\bfreelance\b'
   - '\bseasonal\b'
-  - '\b(director|vice\s+president|vp|head\s+of|chief|distinguished|fellow)\b'
+  - '\b(director|head\s+of|chief|distinguished|fellow)\b'
+  # Banking VP/AVP titles can be individual contributors; do not exclude them.
   # Uncomment to also drop new-grad / entry-level titles:
   # - '\b(new\s+grad(uate)?|entry[\s-]level|university\s+grad)\b'
 
@@ -78,6 +84,9 @@ relevance:
   # DESCRIPTION score reaches min_score. Lower min_score to be more inclusive,
   # raise it to be stricter.
   min_score: 6
+  excluded_role_patterns:
+    - '\b(sales|pre[- ]sales|business development|account executive|recruiter|recruiting|talent acquisition|product manager|program manager|technical support|customer success|data entry|marketing|frontend|front[- ]end|graphic designer)\b'
+    - '\bsolutions? (architect|engineer)\b'
 
   # Cheap pre-filter: a title must contain one of these before we spend time on
   # the description. Broad on purpose (so "Software Engineer, X" still gets read).
@@ -122,6 +131,9 @@ relevance:
     - '\bgovernance\b.{0,30}\b(analyst|associate|specialist|lead|engineer)\b'
     - '\b(master|reference)\s+data\b'
     - '\bdatabase\s+(engineer|developer|administrator)\b'
+    - '\b(?:cloud|platform|infrastructure|devops|site reliability)\s+(?:engineer|engineering|architect)\b'
+    - '\b(?:machine learning|ml|ai|mlops)\s+(?:engineer|engineering|platform)\b'
+    - '\bmlops\b'
     # Uncomment to treat these as a match from the title alone:
     # - '\bdata\s+scientist\b'
     # - 'machine\s+learning\s+engineer'
@@ -168,17 +180,18 @@ relevance:
 # ------------------------------- 4. EXPERIENCE --------------------------------
 experience:
   min_years: 1          # drop jobs whose stated requirement tops out below this
-  max_years: 6          # drop jobs whose REQUIRED minimum is above this
+  max_years: 6          # preferred experience fit
+  stretch_years: 1      # keep jobs requiring 7 years as stretch opportunities
   # Only REQUIRED experience counts. Years mentioned under "Preferred", "Nice to
   # have", "Bonus", "a plus", etc. are ignored, so "Preferred: 8+ years" won't hide a job.
   include_unspecified: true   # keep jobs that state no years at all (flagged "Not specified")
 
 # ------------------------------- 5. SPONSORSHIP -------------------------------
-# These never remove a job by default; they fill the Sponsorship column.
+# Explicit no-sponsorship and citizenship/PR restrictions remove a job. Unknown stays eligible.
 sponsorship:
   # Put labels here to also DROP jobs, e.g. ["No sponsorship"].  Labels used:
   #   "No sponsorship", "US citizen / PR only", "Sponsorship available"
-  exclude_labels: []
+  exclude_labels: ["No sponsorship", "US citizen / PR only"]
 
   no_sponsorship_patterns:
     - '\b(no|not)\b[^.]{0,40}\bsponsor'
@@ -186,6 +199,8 @@ sponsorship:
     - '\bwithout\b[^.]{0,30}\bsponsor'
     - '\bsponsor\w*\b[^.]{0,30}\b(not|unavailable)\b[^.]{0,15}(available|offered|provided|possible|supported)'
     - 'not\s+eligible\s+for\s+(visa\s+)?sponsor'
+    - 'sponsorship\s+(?:is\s+)?(?:unavailable|not\s+(?:available|provided|offered|supported))'
+    - '(?:does not|will not|cannot|unable to)\s+(?:support|consider|accept)\s+[^.]{0,30}h-?1b\s+transfers?'
 
   citizen_only_patterns:
     - '\bu\.?s\.?\s+citizen(ship)?\b[^.]{0,40}\b(required|only|must)\b'
@@ -194,10 +209,10 @@ sponsorship:
     - '\bu\.?s\.?\s+citizen(s|ship)?\s+(only|or\s+(lawful\s+)?permanent)'
     - '\bcitizens?\s+(or|and)\s+(lawful\s+)?permanent\s+residents?\b[^.]{0,30}\bonly'
     - '\b(green\s+card|permanent\s+resident)s?\b[^.]{0,30}\b(only|required)'
-    - '\b(active|current)?\s*(secret|top[\s-]secret|ts/sci|dod|public\s+trust)\s+(security\s+)?clearance'
-    - 'security\s+clearance\s+(is\s+)?(required|needed)'
-    - 'eligib\w+\s+(to\s+obtain|for)\s+(a\s+)?(\w+\s+)?(security\s+)?clearance'
-    - 'export\s+control[^.]{0,80}(u\.?s\.?\s+person|citizen)'
+
+    - '\bonly\s+(?:u\.?s\.?\s+|united states\s+)?citizens?\b'
+    - '\b(?:u\.?s\.?\s+)?citizens?\s+(?:and|or)\s+(?:lawful\s+)?permanent\s+residents?\b[^.]{0,30}\b(?:eligible|only|required)\b'
+    - '\bonly\s+(?:lawful\s+)?(?:permanent residents?|green card holders?)\b'
 
   available_patterns:
     - 'sponsorship\s+(is\s+|are\s+)?(available|offered|provided|supported)'

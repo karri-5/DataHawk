@@ -71,19 +71,35 @@ _STATE_ABBR = re.compile(r",\s*([A-Z]{2})\b")
 
 
 def classify(token: str) -> str:
-    """'us' | 'non_us' | 'unknown' for a single location string."""
+    """Prefer explicit country/state qualifiers to ambiguous city names."""
     t = (token or "").strip()
     if not t:
         return "unknown"
-    if _STRONG_US_CASED.search(t) or re.search(r"united\s+states|\bamerica\b", t, re.I):
+    if re.search(r"\b(?:latin|south|central) america\b|\blatam\b", t, re.I):
+        return "non_us"
+    if re.search(r"\bnorth america\b|\bamericas\b|\bglobal\b|\bworldwide\b", t, re.I):
+        return "unknown"
+    if re.search(r"\bgeorgia\s*\(country\)|\btbilisi\b", t, re.I):
+        return "non_us"
+    if _STRONG_US_CASED.search(t) or re.search(r"united\s+states", t, re.I):
         return "us"
+    # Country qualifiers override city guesses; "New Mexico" must not become Mexico.
+    without_nm = re.sub(r"\bnew mexico\b", "", t, flags=re.I)
+    country = _words(NON_US_COUNTRIES).search(without_nm)
+    state = _STATE_ABBR.search(t)
+    if state and state.group(1) in US_STATE_ABBR:
+        if country and not (country.group().lower() == "mexico" and t.lower().startswith("mexico,")):
+            return "non_us"
+        # Toronto, CA is commonly ambiguous; require structured country for it.
+        if state.group(1) == "CA" and re.search(r"\btoronto\b", t, re.I):
+            return "non_us"
+        return "us"
+    if country:
+        return "non_us"
     if _STATE_NAME.search(t):
         return "us"
     if _NON_US.search(t):
         return "non_us"
-    m = _STATE_ABBR.search(t)
-    if m and m.group(1) in US_STATE_ABBR:
-        return "us"
     if _US_CITY.search(t):
         return "us"
     return "unknown"
@@ -114,12 +130,19 @@ def evaluate_locations(locations: list[str], country_hint: str, include_unknown:
     unknown = [loc for loc, v in verdicts if v == "unknown"]
     has_non_us = any(v == "non_us" for _, v in verdicts)
 
+    # Explicit location evidence can identify a US secondary location on a
+    # multi-location posting. A non-US structured country overrides ambiguous
+    # single-city guesses (e.g. Cambridge, Vancouver).
+    if country_hint == "non-US":
+        explicit = [l for l in us if _STRONG_US_CASED.search(l) or re.search(r"united states", l, re.I)
+                    or ((_STATE_ABBR.search(l) and _STATE_ABBR.search(l).group(1) in US_STATE_ABBR))]
+        if explicit and len(locations) > 1:
+            return True, explicit
+        return False, []
     if us:
         return True, us
     if country_hint == "US":
-        return True, (unknown or locations[:1] or ["United States"])
-    if country_hint == "non-US":
-        return False, []
+        return True, (unknown or ["United States (location requires review)"])
     if has_non_us:
         return False, []
     if include_unknown:

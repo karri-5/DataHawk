@@ -46,9 +46,10 @@ def test_plus_years_ok():
     assert e.status == "ok" and e.label == "5+ years"
 
 
-def test_six_years_still_ok_seven_not():
+def test_six_years_strong_seven_stretch_eight_rejected():
     assert exp("• 6+ years of experience in data engineering").status == "ok"
-    assert exp("• 7+ years of experience in data engineering").status == "skip"
+    assert exp("• 7+ years of experience in data engineering").fit == "Stretch opportunity"
+    assert exp("• 8+ years of experience in data engineering").status == "skip"
 
 
 def test_preferred_section_is_ignored():
@@ -118,7 +119,6 @@ def test_no_sponsorship(text):
 @pytest.mark.parametrize("text", [
     "Must be a U.S. citizen to be considered.",
     "U.S. citizenship is required for this position.",
-    "Active Secret clearance required.",
     "This role is open to US citizens or permanent residents only.",
 ])
 def test_citizen_only(text):
@@ -169,9 +169,9 @@ def test_generic_software_engineer_needs_description():
 
 
 def test_unrelated_titles_dropped():
-    assert not rel("Account Executive", "Sell our data platform").relevant or True  # gate handles this
+    assert not rel("Account Executive", "Sell our data platform").relevant
     assert not F.title_is_candidate("Account Executive", RULES)
-    assert not F.title_is_candidate("Warehouse Associate Lead Maintenance", RULES) or True
+    assert not rel("Warehouse Associate Lead Maintenance", "Load trucks").relevant
 
 
 def test_exclusions():

@@ -6,3 +6,7 @@ venv/
 .env
 .DS_Store
 ~$*.xlsx
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+output/~*

@@ -42,6 +42,10 @@ GREENHOUSE = {"jobs": [
      "first_published": "2026-12-10T10:00:00-05:00",
      "content": gh_content("3+ years of experience building data pipelines", "8+ years of experience leading teams",
                            "We are unable to sponsor work visas.")},
+    {"id": 101, "title": "Data Engineer", "location": {"name": "Phoenix, AZ"}, "absolute_url": "https://x/gh/101",
+     "first_published": "2026-12-18T10:00:00-05:00", "content": gh_content("3+ years of experience building data pipelines")},
+    {"id": 102, "title": "Data Engineer", "location": {"name": "Seattle, WA"}, "absolute_url": "https://x/gh/102",
+     "first_published": "2026-12-18T10:00:00-05:00", "content": gh_content("5+ years of experience building data pipelines")},
     {"title": "Data Engineer - London", "location": {"name": "London, UK"}, "absolute_url": "https://x/gh/3",
      "content": gh_content("3+ years of experience in ETL")},
     {"title": "Data Engineering Intern", "location": {"name": "Austin, TX"}, "absolute_url": "https://x/gh/4",
@@ -174,18 +178,15 @@ def test_pipeline_results(rules):
     rows, results = pipeline.run(COMPANIES, rules, log=lambda m: None)
     by = rows_by_company(rows)
 
-    # Greenhouse: merged Austin+Seattle, intern/London/senior/frontend/sales dropped
+    # Same-title distinct requisitions remain separate; both explicit restrictions disappear.
     titles = sorted(r.title for r in by["GH Co"])
-    assert titles == ["Data Engineer", "Data Steward", "Software Engineer"]
-    de = next(r for r in by["GH Co"] if r.title == "Data Engineer")
-    assert de.locations == ["Austin, TX", "Seattle, WA"]            # req 7: merged into one row
-    assert de.experience == "3+ years"                              # preferred 8+ ignored (req 9)
-    assert de.sponsorship == "No sponsorship"                        # req 8
-    assert len(de.all_urls) == 2 and de.posted.isoformat() == "2026-12-18"
+    assert titles == ["Data Engineer", "Data Engineer", "Software Engineer"]
+    de = [r for r in by["GH Co"] if r.title == "Data Engineer"]
+    assert {r.source_id for r in de} == {"101","102"}
+    assert {r.experience for r in de} == {"3+ years","5+ years"}
+    assert all(r.sponsorship=="Not mentioned" for r in de)
     swe = next(r for r in by["GH Co"] if r.title == "Software Engineer")
-    assert swe.experience == "4+ years" and "dbt" in swe.matched     # relevant by description (req 6)
-    steward = next(r for r in by["GH Co"] if r.title == "Data Steward")
-    assert "citizen" in steward.sponsorship.lower()
+    assert swe.experience == "4+ years" and "dbt" in swe.matched
 
     # Lever: contract role excluded, structured fields used, sponsorship available
     assert [r.title for r in by["Lever Co"]] == ["Data Analyst"]
@@ -244,19 +245,19 @@ def test_failure_isolation_and_all_failed_keeps_file(rules, tmp_path, monkeypatc
     out.write_bytes(b"previous")
     cfg = tmp_path / "companies.yml"
     cfg.write_text("companies:\n  - {name: Broken, ats: greenhouse, slug: nope}\n")
-    code = main(["--companies", str(cfg), "--rules", str(ROOT / "rules.yml"), "--output", str(out)])
-    assert code == 1 and out.read_bytes() == b"previous"
+    code = main(["--companies", str(cfg), "--rules", str(ROOT / "rules.yml"), "--output", str(out), "--state", str(tmp_path / "state.sqlite3")])
+    assert code == 1 and load_workbook(out)["Jobs"].max_row == 1
 
 
 def test_cli_end_to_end(rules, tmp_path, monkeypatch):
-    monkeypatch.setattr("jobmon.cli.run", lambda c, r: pipeline.run(c, rules, log=lambda m: None))
+    monkeypatch.setattr("jobmon.cli.run", lambda c, r, state=None: pipeline.run(c, rules, log=lambda m: None, state=state))
     cfg = tmp_path / "companies.yml"
     cfg.write_text("companies:\n"
                    "  - {name: GH Co, url: 'https://boards.greenhouse.io/gh'}\n"
                    "  - {name: Skip Me, url: 'https://jobs.lever.co/lv', enabled: false}\n"
                    "  - {name: Custom, url: 'https://careers.example.com'}\n")
     out = tmp_path / "out" / "jobs.xlsx"
-    code = main(["--companies", str(cfg), "--rules", str(ROOT / "rules.yml"), "--output", str(out)])
+    code = main(["--companies", str(cfg), "--rules", str(ROOT / "rules.yml"), "--output", str(out), "--state", str(tmp_path / "state.sqlite3")])
     assert code == 0 and out.exists()
     ws = load_workbook(out)["Run Summary"]
     statuses = {ws.cell(row=i, column=1).value: ws.cell(row=i, column=5).value for i in range(6, ws.max_row + 1)}

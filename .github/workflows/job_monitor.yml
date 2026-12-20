@@ -1,58 +1,50 @@
-name: Job Monitor
+name: DataHawk Job Monitor
 
 on:
-  # Run it by hand any time: repo -> Actions tab -> "Job Monitor" -> "Run workflow"
   workflow_dispatch:
-
-  # Three automatic runs a day. GitHub cron is always UTC.
-  #   13:17 UTC = morning    (8:17 AM Eastern / 5:17 AM Pacific, standard time)
-  #   18:17 UTC = afternoon  (1:17 PM Eastern / 10:17 AM Pacific)
-  #   23:17 UTC = evening    (6:17 PM Eastern / 3:17 PM Pacific)
-  # Change the hours below to shift them. (Runs can start a few minutes late when GitHub is busy.)
   schedule:
+    # Phoenix: 06:17, 11:17, 16:17 (MST year-round)
     - cron: "17 13 * * *"
     - cron: "17 18 * * *"
     - cron: "17 23 * * *"
 
 permissions:
-  contents: write        # needed to commit output/jobs.xlsx back to the repo
+  contents: write
 
-# Never let two runs overlap (avoids push conflicts)
 concurrency:
-  group: job-monitor
+  group: job-monitor-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   run-monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-
       - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      # Writes output/jobs.xlsx, replacing the previous file.
-      # If every company fails, the old file is left untouched and this step fails.
-      - name: Fetch jobs and build Excel
+        run: pip install -r requirements-dev.txt
+      - name: Regression tests
+        run: python -m pytest tests -q
+      - name: Fetch jobs and generate report
+        id: monitor
         run: python -m jobmon
-
-      - name: Commit the new Excel file
+      # Preserve run diagnostics and last-known state even if all feeds fail.
+      # Use a PRIVATE repo: the database stores descriptions and application notes.
+      - name: Persist SQLite state and Excel report
+        if: ${{ always() && (steps.monitor.outcome == 'success' || steps.monitor.outcome == 'failure') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add output/jobs.xlsx
+          if [ -f state/datahawk.sqlite3 ]; then git add state/datahawk.sqlite3; fi
+          if [ -f output/jobs.xlsx ]; then git add output/jobs.xlsx; fi
           if git diff --staged --quiet; then
-            echo "Excel file unchanged - nothing to commit."
+            echo "No changes to commit."
           else
-            git commit -m "Update jobs ($(date -u +'%Y-%m-%d %H:%M UTC'))"
-            git pull --rebase --autostash
+            git commit -m "Update DataHawk state and report ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git pull --rebase
             git push
           fi

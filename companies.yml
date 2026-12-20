@@ -18,6 +18,9 @@
 # Run Summary sheet.
 #
 # Optional per-company keys:
+#   id: stable-name    stable company identity; keep it unchanged across renames
+#   industry: banking  used by profile ranking (optional)
+#   priority: high     descriptive metadata; all enabled companies run on the same schedule
 #   enabled: false      skip it without deleting the line
 #   ats / slug / host / tenant / site / region   explicit settings instead of url
 #
@@ -25,12 +28,12 @@
 # ---------------------------------------------------------------------------
 companies:
   # --- Greenhouse ---
-  - {name: Stripe,    url: "https://boards.greenhouse.io/stripe"}
+  - {name: Stripe,    url: "https://boards.greenhouse.io/stripe", industry: payments, priority: high}
   - {name: Databricks, url: "https://boards.greenhouse.io/databricks"}
   - {name: MongoDB,   url: "https://boards.greenhouse.io/mongodb"}
   - {name: Datadog,   url: "https://boards.greenhouse.io/datadog"}
   - {name: Airbnb,    url: "https://boards.greenhouse.io/airbnb"}
-  - {name: Coinbase,  url: "https://boards.greenhouse.io/coinbase"}
+  - {name: Coinbase,  url: "https://boards.greenhouse.io/coinbase", industry: fintech, priority: high}
 
   # --- Ashby ---
   - {name: OpenAI,    url: "https://jobs.ashbyhq.com/openai"}
@@ -39,8 +42,8 @@ companies:
 
   # --- Workday ---
   - {name: NVIDIA,     url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"}
-  - {name: Mastercard, url: "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers"}
-  - {name: Visa,       url: "https://visa.wd5.myworkdayjobs.com/Visa"}
+  - {name: Mastercard, url: "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers", industry: payments, priority: high}
+  - {name: Visa,       url: "https://visa.wd5.myworkdayjobs.com/Visa", industry: payments, priority: high}
   - {name: Salesforce, url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
   - {name: Adobe,      url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"}
   - {name: Cisco,      url: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"}

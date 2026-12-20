@@ -1,0 +1,16 @@
+# Personal job-search ranking configuration; no resume or personal identifiers required.
+profile:
+  experience_years: 6
+  preferred_industries: [banking, payments, financial_services, fintech]
+  preferred_locations: [Phoenix, Scottsdale, Tempe, Chandler, Mesa, Arizona]
+  technical_skills:
+    [Python, SQL, PySpark, Spark, Databricks, BigQuery, Snowflake, GCP, Google Cloud, Azure,
+     Terraform, Airflow, Dataflow, Pub/Sub, Kubernetes, GitHub Actions, dbt, Kafka,
+     Delta Lake, Unity Catalog, PostgreSQL, Vertex AI]
+  weights:
+    role: 30
+    skills: 30
+    experience: 15
+    industry: 10
+    sponsorship: 10
+    location: 5

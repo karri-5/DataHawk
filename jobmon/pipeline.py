@@ -35,13 +35,13 @@ def _drop(res: CompanyResult, why: str) -> None:
 # ----------------------------------------------------------- one job -> row ---
 def evaluate_job(job: Job, rules: Rules) -> tuple[Optional[Row], str]:
     """Runs a job (with description loaded) through every rule. Returns (row, '') or (None, why)."""
-    if not F.posted_within_days(job.posted, rules):
-        return None, "posted more than configured days ago"
     keep, us_locs = evaluate_locations(job.locations, job.country_hint, rules.include_unknown_location)
     if not keep:
         return None, "not US"
     if F.employment_blocked(job.employment, rules):
         return None, "not full-time"
+    if not F.is_fresh(job.posted, rules):
+        return None, f"older than {rules.max_age_days} days"
     rel = F.assess_relevance(job.title, job.description, rules)
     if not rel.relevant:
         return None, "not data-related"
@@ -50,7 +50,7 @@ def evaluate_job(job: Job, rules: Rules) -> tuple[Optional[Row], str]:
         return None, "experience out of range"
     sp = F.detect_sponsorship(job.description, rules)
     if F.sponsorship_excluded(sp, rules):
-        return None, "sponsorship rule"
+        return None, "excluded: no sponsorship / citizen only"
     return Row(
         company=job.company, title=job.title, posted=job.posted, locations=us_locs,
         experience=exp.label, sponsorship=sp.label, sponsorship_note=sp.note,
@@ -93,9 +93,6 @@ def process_company(company: Company, rules: Rules, log: Callable[[str], None]) 
     for job in jobs:
         if not job.title or not job.url:
             continue
-        if job.posted is not None and not F.posted_within_days(job.posted, rules):
-            _drop(res, "posted more than configured days ago")
-            continue
         if F.title_excluded(job.title, rules):
             _drop(res, "excluded title / not full-time")
             continue
@@ -105,6 +102,9 @@ def process_company(company: Company, rules: Rules, log: Callable[[str], None]) 
         keep, _ = evaluate_locations(job.locations, job.country_hint, rules.include_unknown_location)
         if not keep:
             _drop(res, "not US")
+            continue
+        if not F.is_fresh(job.posted, rules, slack=1):          # slack: list dates can be approximate
+            _drop(res, f"older than {rules.max_age_days} days")
             continue
         if not F.title_is_candidate(job.title, rules):
             _drop(res, "not data-related")

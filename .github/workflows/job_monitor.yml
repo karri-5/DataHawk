@@ -1,8 +1,13 @@
-name: Job Monitor
+name: DataHawk
 
 on:
   # Run it by hand any time: repo -> Actions tab -> "Job Monitor" -> "Run workflow"
   workflow_dispatch:
+    inputs:
+      max_age_days:
+        description: "Optional: look back this many days instead of the rules.yml default (e.g. 30 for a first backlog run; 0 = no limit)"
+        required: false
+        default: ""
 
   # Three automatic runs a day. GitHub cron is always UTC.
   #   13:17 UTC = morning    (8:17 AM Eastern / 5:17 AM Pacific, standard time)
@@ -42,6 +47,8 @@ jobs:
       # Writes output/jobs.xlsx, replacing the previous file.
       # If every company fails, the old file is left untouched and this step fails.
       - name: Fetch jobs and build Excel
+        env:
+          JOBMON_MAX_AGE_DAYS: ${{ inputs.max_age_days }}   # empty on scheduled runs -> rules.yml value is used
         run: python -m jobmon
 
       - name: Commit the new Excel file

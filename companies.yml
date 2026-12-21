@@ -48,6 +48,7 @@ companies:
   - {name: Salesforce, url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
   - {name: Adobe,      url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"}
   - {name: Cisco,      url: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"}
+  - {name: Elliot Davis,      url: "https://elliottdavis.wd5.myworkdayjobs.com/ED"}
 
   # --- Add yours below ---
   # - {name: Example Co, url: "https://jobs.lever.co/example"}

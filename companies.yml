@@ -19,6 +19,10 @@
 #
 # Optional per-company keys:
 #   enabled: false      skip it without deleting the line
+#   id: some-name       stable id used in job ids (default: the name, lower-cased). Don't change it later or
+#                       the company's job history starts over.
+#   h1b_history: "..."  YOUR notes on the EMPLOYER's sponsorship track record (e.g. "Files H-1B petitions;
+#   h1b_note: "..."     accepts transfers"). Shown in its own column, never mixed with a job's own policy.
 #   ats / slug / host / tenant / site / region   explicit settings instead of url
 #
 # Check your list any time with:   python -m jobmon --check

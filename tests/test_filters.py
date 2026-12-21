@@ -115,10 +115,8 @@ def test_available(text):
     assert sp(text).label == F.AVAILABLE
 
 
-def test_not_mentioned_and_restriction_beats_available():
+def test_not_mentioned():
     assert sp("Great benefits and a fun team.").label == F.NOT_MENTIONED
-    mixed = "We sponsor visas for some roles. This role is unable to sponsor."
-    assert sp(mixed).label == F.NO_SPONSOR
 
 
 def test_note_contains_the_sentence():

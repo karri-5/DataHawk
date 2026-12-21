@@ -1,113 +1,156 @@
 # DataHawk
 
-Reads the **official career-site job feeds** of a list of companies you choose, keeps only
-**US, full-time, data-related** roles **posted in the last 2 days** that fit your **experience range**
-and don't rule you out on **sponsorship**, merges the same role
-posted in several cities into one row, and writes everything to **`output/jobs.xlsx`**.
-It runs on GitHub Actions three times a day (and on demand) and commits the refreshed Excel file
-back to the repo, replacing the previous one.
+Reads the **official career-site job feeds** of the companies you list, keeps only **US, full-time,
+data-related** roles **posted recently** that fit your **experience range**, and writes them to
+**`output/jobs.xlsx`**. It runs on GitHub Actions three times a day (and on demand), remembers what it has
+seen in a small database, and commits both files back to the repo.
 
 ```
-companies.yml   <- the companies to check (edit / append any time)
-rules.yml       <- every filter: roles, keywords, experience range, sponsorship patterns
-output/jobs.xlsx  <- regenerated on every run
+companies.yml        <- the companies to check (edit / append any time)
+rules.yml            <- every filter + how politely each site is called
+tracking.csv         <- (optional) jobs you applied to / rejected
+output/jobs.xlsx     <- regenerated on every run
+data/datahawk.db     <- DataHawk's memory (committed by the workflow - don't delete it)
 ```
 
 ## Setup (once)
 
-1. Put these files in your GitHub repo (replace the old `monitor.py`, `check_slugs.py`,
-   `export_jobs.py`, `seen_jobs.json` and the old workflow - they are not used any more).
+1. Put these files in your GitHub repo (replace the old ones).
 2. Repo **Settings -> Actions -> General -> Workflow permissions -> Read and write permissions**.
-3. Run it once: **Actions tab -> DataHawk -> Run workflow**. No secrets are needed.
-   Because the default window is 2 days, the first run only shows very recent jobs. For a one-off
-   backlog, fill in **max_age_days** (e.g. `30`) when you click *Run workflow*; scheduled runs go back to 2 days.
+3. **Actions tab -> DataHawk -> Run workflow.** No secrets are needed.
+   The default window is 2 days, so the first run only shows very recent jobs. For a one-off backlog fill in
+   **max_age_days** (e.g. `30`) when you click *Run workflow*.
 
 ## Adding companies
 
-Open `companies.yml` and add a line with the company name and the URL of its **official careers
-page** (the address you see after clicking any job):
+Add a line to `companies.yml` with the name and the URL of the company's **official careers page**
+(the address you see after clicking any job). Supported platforms: **Greenhouse, Lever, Ashby,
+SmartRecruiters, Workday** - detected from the URL.
 
 ```yaml
-  - {name: Stripe,     url: "https://boards.greenhouse.io/stripe"}
-  - {name: NVIDIA,     url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"}
-  - {name: Some Co,    url: "https://jobs.lever.co/someco", enabled: false}   # paused
+  - {name: Stripe, url: "https://boards.greenhouse.io/stripe"}
+  - {name: NVIDIA, url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+     h1b_history: "Files H-1B petitions", h1b_note: "my note"}      # employer-level notes, own column
 ```
 
-Supported career platforms: **Greenhouse, Lever, Ashby, SmartRecruiters, Workday.** The platform is
-detected from the URL. Check your list locally or in a Codespace with:
-
 ```
-pip install -r requirements.txt
-python -m jobmon --check          # shows which companies work and how many postings each has
-python -m jobmon --only stripe    # run a single company
+python -m jobmon --check          # does every company work? how many postings, requests, throttles?
+python -m jobmon --only stripe    # one company; writes output/jobs_partial.xlsx (never touches jobs.xlsx)
 ```
 
-A company whose careers site is fully custom (not one of the five platforms) can't be read; it is
-listed as **unsupported** on the *Run Summary* sheet so you know.
+A company on a fully custom careers site can't be read; it shows as **unsupported** in the Run Summary.
 
-## What the Excel file contains
+## The workbook
 
-**Jobs** sheet (newest first; filters and frozen header are on):
+**Jobs** (newest first, filters on, header frozen). The first six columns are the core:
+Company, Role, Date Posted, Location, Experience Required, Job Link. Then:
 
 | Column | Meaning |
 |---|---|
-| Company, Role | |
-| Date Posted | Platform's publish date. Merged cities show the **most recent** one. Greenhouse falls back to "last updated" if no publish date. |
-| Location | US locations only. Same role in several cities -> one row, locations joined with `;` |
-| Experience Required | From the **required** section only, e.g. `3-5 years`, `5+ years`, or `Not specified (preferred: 8+ years)` |
-| Sponsorship | `Sponsorship available` or `Not mentioned` (jobs labelled `No sponsorship` / `US citizen / PR only` are excluded by default - see below) |
-| Sponsorship Note | The exact sentence the label came from, so you can verify it |
-| Employment Type | Platform's value, or `Not specified` |
-| Relevance Score / Matched Keywords | Why it was judged data-related (`title`, or the description keywords found) |
-| # Locations, Job Link, All Job Links, Source | `All Job Links` holds every city's link when rows were merged |
+| Sponsorship / Action / Sponsorship Note | what the posting says about visas, what to do about it, and the exact sentence it came from |
+| Status | `New`, `Updated`, `Reposted`, `Seen before`, or `Carried over` (see below) |
+| Employer H-1B History | your own employer-level notes from `companies.yml` - kept apart from the job's own policy |
+| My Status | `applied` / `saved` from `tracking.csv` |
+| Similar Openings | other rows from the same company with the same title but different requirements (kept separate on purpose) |
+| Requisition(s), Job ID(s) | the platform's requisition numbers and DataHawk's stable ids (use these in `tracking.csv`) |
+| First Seen, Last Checked | when DataHawk first saw the job / last confirmed it. **Last Checked is old = that company wasn't reachable.** |
+| Relevance Score, Matched Keywords | why it was judged data-related |
 
-**Run Summary** sheet: per-company counts, errors, and a "Dropped because..." breakdown - the
-first place to look if a company seems to return too few (or too many) jobs.
+**Excluded (sponsorship)** - jobs removed by your sponsorship rule, with the sentence that triggered it, so you can audit it.
+**Recently Closed** - jobs that disappeared from a *complete* listing in the last 7 days.
+**Run Summary** - per company: status, postings read, matches, requests, retries, HTTP 429 count, seconds waited,
+cache hits, descriptions loaded/pending, the last error seen, notes, and why jobs were dropped.
 
-## How filtering works (all editable in `rules.yml`)
+### Company status
+`ok` complete - `partial` something is missing (rate-limited part-way, a cap was hit, descriptions still pending) -
+`error` nothing could be read - `deferred` the platform's time budget ran out, this company goes first next run.
+**A company is only `ok` if its whole list was read.** For anything else its earlier results stay in the
+workbook, marked **Carried over**, and nothing is marked closed on the strength of an incomplete list.
 
-0. **Fresh** - only jobs posted in the last `max_age_days` (default **2**; `freshness` in `rules.yml`, `0` = no limit).
-   Jobs whose platform gives no date are kept (`include_unknown_date`) and show an empty Date Posted. When one role is
-   posted in several cities, only the cities posted within the window are kept.
-1. **US only** - each location is classified as US / non-US / unknown. Roles with *only* non-US
-   locations are dropped; a multi-location role keeps its US locations. Bare "Remote" is kept
-   (`include_unknown_location`), unless the platform reports a non-US country.
-2. **Full-time only** - interns, co-ops, contract, part-time, temporary are dropped (structured
-   employment-type field when the platform gives one, plus title patterns). Director/VP/head-of titles are dropped too.
-3. **Data-related** - kept if the **title** matches `title_match_patterns` (e.g. *Data Engineer,
-   Metadata Analyst, Data Steward, Senior Associate - Data Governance, Software Engineer - Data*), **or**
-   the **description** scores at least `min_score` from weighted keywords (ETL, data pipelines,
-   Snowflake, Airflow, dbt, data governance ...). So a "Software Engineer" role whose description is
-   really about pipelines and warehouses is included. Lower `min_score` for more, raise for fewer.
-4. **Experience** - years are read from the *required* part of the description. Anything under
-   "Preferred / Nice to have / Bonus" or marked "a plus" is ignored, so "Preferred: 8+ years" never hides a job.
+## Sponsorship labels
+
+| Label | Action |
+|---|---|
+| H-1B transfer supported | High priority |
+| Sponsorship available (visa type not stated) | Verify |
+| Not mentioned | Consider applying |
+| Ambiguous / conditional ("may sponsor", "case by case", or the posting contradicts itself) | Manual review |
+| No sponsorship | Low priority |
+| US citizen / PR only (also security clearance) | Review eligibility |
+| Description unavailable | Verify manually |
+
+A negated statement ("we do **not** accept H-1B transfers") is never read as support. Statements are judged
+one clause at a time. By default `No sponsorship` and `US citizen / PR only` go to the *Excluded* sheet
+(`exclude_labels` in `rules.yml`; set it to `[]` to keep them inline).
+
+## How filtering works (all in `rules.yml`)
+
+0. **Fresh** - posted within `max_age_days` (default 2). No date on the posting: kept (`include_unknown_date`).
+1. **US only** - roles with only non-US locations are dropped; a multi-location role keeps its US cities.
+2. **Full-time only** - no intern / co-op / contract / part-time / temporary; no director / VP titles.
+3. **Data-related** - the title matches `title_match_patterns`, or the description scores at least `min_score`.
+4. **Experience** - only the *required* section counts; "Preferred / Nice to have / a plus" years are ignored.
    Kept when the required minimum is <= `max_years` (6) and the range reaches `min_years` (1).
-   Postings that state no years are kept and flagged `Not specified` (`include_unspecified`).
-5. **Sponsorship** - jobs labelled `No sponsorship` or `US citizen / PR only` (clearance requirements count) are
-   **dropped** (`exclude_labels` in `rules.yml`). Jobs that don't mention sponsorship stay, labelled `Not mentioned`.
-   Set `exclude_labels: []` to keep everything and use the column as a flag instead. If the Run Summary's
-   "excluded: no sponsorship / citizen only" count looks too high for a company, adjust the patterns.
+5. **Sponsorship** - see above.
+
+### Same role in several cities
+Postings are merged into one row **only with evidence they are the same role**: same company and title, same
+experience, same sponsorship statement, same employment type **and** near-identical description text. Anything that
+differs - e.g. one requisition offers sponsorship and another doesn't - stays a separate row, each with its own link.
+Postings with too little text to compare are never merged. Every posting remains its own record in the database.
+
+## How Workday is read (and why it used to fail)
+
+Workday rate-limits shared cloud addresses such as GitHub's, and it answers HTTP **429**. Earlier versions called
+every Workday company at the same moment, retried once, and gave up. Now:
+
+* **One request at a time, 2.5 s apart, for all of Workday** (`platform_limits`). When one request is throttled,
+  the *whole platform* pauses - not just that request.
+* **Exponential backoff with random jitter** (4 s, 8 s, 16 s ... up to 60 s), up to 5 tries. A server's
+  **`Retry-After`** header always wins; if it asks for more than 2 minutes, DataHawk stops for this run rather than hanging.
+* **One pass over the US list instead of ten overlapping keyword searches** with a 100-job cap each. When the list is
+  newest-first (checked, not assumed - the head of the list must be fresh and stay in order) it stops as soon as the
+  rest is older than your freshness window. Otherwise it reads on, up to `workday_max_list_jobs`; if that cap is hit the
+  company is reported `partial`, never `ok`.
+* **Descriptions are cached** in the database and re-downloaded only when a posting's title/locations/requisition change
+  or after `cache_ttl_days`. Strongest candidates (title match, newest) are downloaded first.
+* **Unfinished work is remembered.** Descriptions that couldn't be loaded (throttled, per-company limit, time budget) are
+  saved as pending and retried next run. Until then the job is listed only if its *title* clearly matches, and is labelled
+  `Description unavailable` - never `Not mentioned`.
+* **Time budget:** after 25 minutes (`time_budget_seconds`) remaining Workday companies are `deferred`; the
+  longest-unchecked go first next run, so everything gets its turn.
+
+**If a Workday company still fails**, open the Run Summary: *HTTP 429* + *Last error seen* (it records the status,
+`Retry-After` and the start of the response body) tell you whether it's throttling (raise `min_interval_seconds`),
+a hard block (a 403 or an HTML page - then that site refuses cloud IPs and only an agent or a different runner will
+reach it), or a wrong URL (404).
+
+## The database
+
+`data/datahawk.db` (SQLite) holds every job's history: first seen, last seen, changes, closed date, reposts, cached
+descriptions, per-company status, and your tracking marks. The workflow commits it after each run - **a runner is
+temporary, so without the commit DataHawk would forget everything**. It stays small (descriptions are stored only for
+Workday / SmartRecruiters candidates, compressed, and pruned), but each commit adds a few KB to the repo history.
+It is plain SQLite: `sqlite3 data/datahawk.db "select company, title, first_seen from jobs where eval_status='match'"`.
+
+## tracking.csv
+
+```
+job_id,status,note
+example-bank:greenhouse:12345,applied,sent resume 12/21
+other-co:lever:abc-123,rejected,wrong level
+```
+`applied` / `saved` show in **My Status**; `rejected` / `skip` hide the job from the Jobs sheet.
 
 ## Schedule
 
-`.github/workflows/job_monitor.yml` (named **DataHawk** in the Actions tab) runs at 13:17, 18:17 and 23:17 UTC and on manual dispatch.
-GitHub cron is UTC and doesn't follow daylight saving; edit the three `cron:` lines to move them.
+`.github/workflows/job_monitor.yml` runs at 13:17, 18:17 and 23:17 UTC and on manual dispatch (GitHub cron is UTC and
+ignores daylight saving). The commit step runs even when the run fails, so carried-over results and failure counts are kept.
 
-## Good to know
+## Using an AI agent as well
 
-- Everything comes from each company's official public job-board feed - the same data its careers page shows.
-  Workday's feed is not an official documented API, so it is the platform most likely to need tweaks.
-- Workday only lists titles, so descriptions are loaded one by one (capped by `max_detail_fetches_per_company`)
-  and Workday companies are searched by the words in `workday_search_terms`. Check the *Notes* column of
-  the Run Summary for "not read (cap or rate limit)".
-- Experience and sponsorship detection is text matching. It is good, not perfect - use the *Sponsorship Note*
-  column and the job link to confirm before applying.
-- Each run commits a fresh `jobs.xlsx`, so the repo history grows by one small file per run.
-
-## Using an AI agent instead (or as well)
-
-`agent_prompt.md` has a ready-to-paste prompt that asks a general AI agent (ChatGPT scheduled tasks, Meta Muse, etc.)
-to do the same job with the same rules - handy for companies on custom career sites that the code can't read.
+`agent_prompt.md` is a ready-to-paste prompt for a general agent (ChatGPT scheduled tasks, Meta Muse, ...) - handy for
+companies on custom sites that this code can't read.
 
 ## Tests
 

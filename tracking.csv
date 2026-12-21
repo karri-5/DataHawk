@@ -1,0 +1,5 @@
+job_id,status,note
+# Mark jobs here (one per line). status = applied | rejected | skip | saved
+# applied / saved -> shown in the "My Status" column.  rejected / skip -> hidden from the Jobs sheet.
+# The Job ID is in the "Job ID(s)" column of the workbook. Example (remove the # to use):
+# example-bank:greenhouse:12345,applied,sent resume 12/21

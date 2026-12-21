@@ -1,7 +1,7 @@
 name: DataHawk
 
 on:
-  # Run it by hand any time: repo -> Actions tab -> "Job Monitor" -> "Run workflow"
+  # Run it by hand any time: repo -> Actions tab -> "DataHawk" -> "Run workflow"
   workflow_dispatch:
     inputs:
       max_age_days:
@@ -44,20 +44,25 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Writes output/jobs.xlsx, replacing the previous file.
-      # If every company fails, the old file is left untouched and this step fails.
+      # Writes output/jobs.xlsx (replacing the old one) and updates data/datahawk.db.
+      # If every company fails, the workbook still shows each company's earlier results (marked
+      # 'Carried over') and this step is marked failed so you notice.
       - name: Fetch jobs and build Excel
         env:
           JOBMON_MAX_AGE_DAYS: ${{ inputs.max_age_days }}   # empty on scheduled runs -> rules.yml value is used
         run: python -m jobmon
 
-      - name: Commit the new Excel file
+      # The database (data/datahawk.db) is DataHawk's memory: job history, cached descriptions, unfinished
+      # work. It must be committed or the next run starts from scratch. Runs even if the step above failed
+      # (e.g. every company was throttled) so that carried-over results and failure counts are kept.
+      - name: Commit the Excel file and the database
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add output/jobs.xlsx
+          git add output/jobs.xlsx data/datahawk.db
           if git diff --staged --quiet; then
-            echo "Excel file unchanged - nothing to commit."
+            echo "Nothing changed - nothing to commit."
           else
             git commit -m "Update jobs ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git pull --rebase --autostash

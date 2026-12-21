@@ -1,7 +1,8 @@
-# Job Monitor
+# DataHawk
 
 Reads the **official career-site job feeds** of a list of companies you choose, keeps only
-**US, full-time, data-related** roles that fit your **experience range**, merges the same role
+**US, full-time, data-related** roles **posted in the last 2 days** that fit your **experience range**
+and don't rule you out on **sponsorship**, merges the same role
 posted in several cities into one row, and writes everything to **`output/jobs.xlsx`**.
 It runs on GitHub Actions three times a day (and on demand) and commits the refreshed Excel file
 back to the repo, replacing the previous one.
@@ -17,7 +18,9 @@ output/jobs.xlsx  <- regenerated on every run
 1. Put these files in your GitHub repo (replace the old `monitor.py`, `check_slugs.py`,
    `export_jobs.py`, `seen_jobs.json` and the old workflow - they are not used any more).
 2. Repo **Settings -> Actions -> General -> Workflow permissions -> Read and write permissions**.
-3. Run it once: **Actions tab -> Job Monitor -> Run workflow**. No secrets are needed.
+3. Run it once: **Actions tab -> DataHawk -> Run workflow**. No secrets are needed.
+   Because the default window is 2 days, the first run only shows very recent jobs. For a one-off
+   backlog, fill in **max_age_days** (e.g. `30`) when you click *Run workflow*; scheduled runs go back to 2 days.
 
 ## Adding companies
 
@@ -52,7 +55,7 @@ listed as **unsupported** on the *Run Summary* sheet so you know.
 | Date Posted | Platform's publish date. Merged cities show the **most recent** one. Greenhouse falls back to "last updated" if no publish date. |
 | Location | US locations only. Same role in several cities -> one row, locations joined with `;` |
 | Experience Required | From the **required** section only, e.g. `3-5 years`, `5+ years`, or `Not specified (preferred: 8+ years)` |
-| Sponsorship | `No sponsorship`, `US citizen / PR only`, `Sponsorship available`, or `Not mentioned` (colour-coded). Clearance requirements count as citizen-only. |
+| Sponsorship | `Sponsorship available` or `Not mentioned` (jobs labelled `No sponsorship` / `US citizen / PR only` are excluded by default - see below) |
 | Sponsorship Note | The exact sentence the label came from, so you can verify it |
 | Employment Type | Platform's value, or `Not specified` |
 | Relevance Score / Matched Keywords | Why it was judged data-related (`title`, or the description keywords found) |
@@ -63,6 +66,9 @@ first place to look if a company seems to return too few (or too many) jobs.
 
 ## How filtering works (all editable in `rules.yml`)
 
+0. **Fresh** - only jobs posted in the last `max_age_days` (default **2**; `freshness` in `rules.yml`, `0` = no limit).
+   Jobs whose platform gives no date are kept (`include_unknown_date`) and show an empty Date Posted. When one role is
+   posted in several cities, only the cities posted within the window are kept.
 1. **US only** - each location is classified as US / non-US / unknown. Roles with *only* non-US
    locations are dropped; a multi-location role keeps its US locations. Bare "Remote" is kept
    (`include_unknown_location`), unless the platform reports a non-US country.
@@ -77,12 +83,14 @@ first place to look if a company seems to return too few (or too many) jobs.
    "Preferred / Nice to have / Bonus" or marked "a plus" is ignored, so "Preferred: 8+ years" never hides a job.
    Kept when the required minimum is <= `max_years` (6) and the range reaches `min_years` (1).
    Postings that state no years are kept and flagged `Not specified` (`include_unspecified`).
-5. **Recent postings** - by default, only jobs posted today, yesterday, or two calendar days ago are kept. Change `settings.posted_within_days` in `rules.yml`; use `null` to disable the filter. Postings without a date are dropped while the filter is enabled.
-6. **Sponsorship** is a column, not a filter. To also drop some, set e.g. `exclude_labels: ["No sponsorship"]`.
+5. **Sponsorship** - jobs labelled `No sponsorship` or `US citizen / PR only` (clearance requirements count) are
+   **dropped** (`exclude_labels` in `rules.yml`). Jobs that don't mention sponsorship stay, labelled `Not mentioned`.
+   Set `exclude_labels: []` to keep everything and use the column as a flag instead. If the Run Summary's
+   "excluded: no sponsorship / citizen only" count looks too high for a company, adjust the patterns.
 
 ## Schedule
 
-`.github/workflows/job_monitor.yml` runs at 13:17, 18:17 and 23:17 UTC and on manual dispatch.
+`.github/workflows/job_monitor.yml` (named **DataHawk** in the Actions tab) runs at 13:17, 18:17 and 23:17 UTC and on manual dispatch.
 GitHub cron is UTC and doesn't follow daylight saving; edit the three `cron:` lines to move them.
 
 ## Good to know
@@ -95,6 +103,11 @@ GitHub cron is UTC and doesn't follow daylight saving; edit the three `cron:` li
 - Experience and sponsorship detection is text matching. It is good, not perfect - use the *Sponsorship Note*
   column and the job link to confirm before applying.
 - Each run commits a fresh `jobs.xlsx`, so the repo history grows by one small file per run.
+
+## Using an AI agent instead (or as well)
+
+`agent_prompt.md` has a ready-to-paste prompt that asks a general AI agent (ChatGPT scheduled tasks, Meta Muse, etc.)
+to do the same job with the same rules - handy for companies on custom career sites that the code can't read.
 
 ## Tests
 

@@ -5,11 +5,13 @@
 # YAML so backslashes work as-is:  '\bdata\s+engineer'
 #
 # How a job is judged, in order:
+#   0. Fresh              (posted within the last max_age_days - default 2)
 #   1. US only            (location rules below)
 #   2. Full-time only     (blocked_employment_types + exclude_title_patterns)
 #   3. Data-related       (relevance: title match OR description score)
 #   4. Experience         (required years must fit min_years..max_years)
-#   5. Sponsorship        (never filters by default - it is added as a column)
+#   5. Sponsorship        (jobs that say "no sponsorship" or "US citizen / PR only" are
+#                          dropped; everything else keeps a Sponsorship column)
 # Then the same role in several cities is merged into one row.
 # ---------------------------------------------------------------------------
 
@@ -17,7 +19,6 @@ settings:
   workers: 6                         # companies fetched in parallel
   http_timeout: 25                   # seconds per request
   max_detail_fetches_per_company: 150  # Workday / SmartRecruiters need one extra request per job
-  posted_within_days: 2               # keep today, yesterday, and the date two days ago; null disables
   detail_delay_seconds: 0.4          # politeness delay between those requests
   workday_delay_seconds: 1.0         # politeness delay between Workday list requests
   workday_max_jobs_per_search: 100   # per search term, per company
@@ -34,6 +35,11 @@ settings:
     - machine learning
     - platform engineer
     - software engineer
+
+# ------------------------------- 0. FRESHNESS ---------------------------------
+freshness:
+  max_age_days: 2            # keep jobs posted within the last N days (2 = today, yesterday and the day before). 0 = no limit
+  include_unknown_date: true # keep jobs whose platform gives no posting date (flagged by an empty Date Posted)
 
 # ------------------------------- 1. LOCATION ---------------------------------
 location:
@@ -174,11 +180,15 @@ experience:
   include_unspecified: true   # keep jobs that state no years at all (flagged "Not specified")
 
 # ------------------------------- 5. SPONSORSHIP -------------------------------
-# These never remove a job by default; they fill the Sponsorship column.
+# Every kept job gets a Sponsorship column. Jobs whose label is listed in
+# exclude_labels are DROPPED. Labels used: "No sponsorship", "US citizen / PR only"
+# (also set for security-clearance requirements), "Sponsorship available", "Not mentioned".
+# Jobs that don't mention sponsorship at all are always kept.
 sponsorship:
-  # Put labels here to also DROP jobs, e.g. ["No sponsorship"].  Labels used:
-  #   "No sponsorship", "US citizen / PR only", "Sponsorship available"
-  exclude_labels: []
+  exclude_labels:
+    - "No sponsorship"
+    - "US citizen / PR only"
+  # To keep them visible again (flagged in the column), set:  exclude_labels: []
 
   no_sponsorship_patterns:
     - '\b(no|not)\b[^.]{0,40}\bsponsor'

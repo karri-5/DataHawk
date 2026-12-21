@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from .config import Rules
@@ -21,18 +21,20 @@ def title_is_candidate(title: str, rules: Rules) -> bool:
     return any(rx.search(title) for rx in rules.candidate_title)
 
 
-def posted_within_days(posted: Optional[date], rules: Rules, today: Optional[date] = None) -> bool:
-    """Return whether a posting is within the configured inclusive calendar-date window.
+# ================================================================ freshness ===
+def today() -> date:
+    """Today's date in UTC (GitHub runners are UTC). Separate function so tests can pin it."""
+    return datetime.now(timezone.utc).date()
 
-    A missing date cannot be verified as recent, so it is rejected when this filter is enabled.
-    Set ``settings.posted_within_days`` to ``null`` to disable the filter.
-    """
-    if rules.posted_within_days is None:
+
+def is_fresh(posted: Optional[date], rules: Rules, slack: int = 0) -> bool:
+    """True when the posting is no older than rules.max_age_days (0 = filter off).
+    `slack` widens the window for early checks that rest on approximate dates."""
+    if rules.max_age_days <= 0:
         return True
     if posted is None:
-        return False
-    today = today or date.today()
-    return today - timedelta(days=rules.posted_within_days) <= posted <= today
+        return rules.include_unknown_date
+    return (today() - posted).days <= rules.max_age_days + slack
 
 
 # ================================================================ relevance ===

@@ -142,10 +142,11 @@ class FakeSession:
 @pytest.fixture()
 def rules():
     r = load_rules(ROOT / "rules.yml")
-    r.posted_within_days = None       # these fixtures cover filters with intentionally older dates
     r.detail_delay = 0
     r.workday_delay = 0
     r.workday_terms = ["data engineer", "etl"]
+    r.max_age_days = 0            # these tests use fixed dates; freshness/sponsorship drops are tested below
+    r.sponsor_exclude = set()
     return r
 
 
@@ -261,3 +262,78 @@ def test_cli_end_to_end(rules, tmp_path, monkeypatch):
     ws = load_workbook(out)["Run Summary"]
     statuses = {ws.cell(row=i, column=1).value: ws.cell(row=i, column=5).value for i in range(6, ws.max_row + 1)}
     assert statuses == {"GH Co": "ok", "Skip Me": "disabled", "Custom": "unsupported"}
+
+
+# ---------------------------------------------------- freshness (2 days) ---
+def _pin_today(monkeypatch, y=2026, m=12, d=20):
+    from datetime import date
+    from jobmon import filters
+    monkeypatch.setattr(filters, "today", lambda: date(y, m, d))
+
+
+def test_freshness_window(rules, monkeypatch):
+    _pin_today(monkeypatch)
+    rules.max_age_days = 2
+    rows, results = pipeline.run(COMPANIES, rules, log=lambda m: None)
+    got = {(r.company, r.title): r for r in rows}
+
+    # only these two fixtures were posted within 2 days of 2026-12-20
+    assert set(got) == {("GH Co", "Data Engineer"), ("Ashby Co", "Data Governance Analyst")}
+    # the same role posted in two cities: only the recent city (Austin 12-18) survives, Seattle (12-10) is too old
+    assert got[("GH Co", "Data Engineer")].locations == ["Austin, TX"]
+    gh = next(r for r in results if r.company.name == "GH Co")
+    assert gh.dropped.get("older than 2 days", 0) >= 3
+
+
+def test_freshness_boundary_and_unknown_date(rules, monkeypatch):
+    from datetime import date
+    from jobmon import filters
+    _pin_today(monkeypatch)
+    rules.max_age_days = 2
+    assert filters.is_fresh(date(2026, 12, 18), rules)           # exactly 2 days old -> kept
+    assert not filters.is_fresh(date(2026, 12, 17), rules)       # 3 days old -> dropped
+    assert filters.is_fresh(None, rules)                          # unknown date kept by default
+    rules.include_unknown_date = False
+    assert not filters.is_fresh(None, rules)
+    rules.max_age_days = 0
+    assert filters.is_fresh(date(2020, 1, 1), rules)              # 0 = filter off
+
+
+# ------------------------------------------------ sponsorship exclusion ---
+def test_sponsorship_exclusion_defaults_from_rules_yml(rules):
+    shipped = load_rules(ROOT / "rules.yml")
+    assert shipped.max_age_days == 2
+    assert shipped.sponsor_exclude == {"No sponsorship", "US citizen / PR only"}
+
+    rules.sponsor_exclude = shipped.sponsor_exclude
+    rows, results = pipeline.run(COMPANIES, rules, log=lambda m: None)
+    by = rows_by_company(rows)
+    # "No sponsorship" Data Engineer and the citizen-only Data Steward are gone; others remain
+    assert sorted(r.title for r in by["GH Co"]) == ["Software Engineer"]
+    assert by["GH Co"][0].sponsorship == "Not mentioned"          # no mention -> still included
+    assert by["Lever Co"][0].sponsorship == "Sponsorship available"
+    gh = next(r for r in results if r.company.name == "GH Co")
+    assert gh.dropped.get("excluded: no sponsorship / citizen only") == 3   # 2 cities of Data Engineer + Steward
+
+
+def test_cli_freshness_override_via_env(rules, tmp_path, monkeypatch):
+    _pin_today(monkeypatch)
+    seen = {}
+
+    def fake_run(c, r):
+        seen["age"] = r.max_age_days
+        return pipeline.run(c, rules, log=lambda m: None)
+
+    monkeypatch.setattr("jobmon.cli.run", fake_run)
+    cfg = tmp_path / "companies.yml"
+    cfg.write_text("companies:\n  - {name: GH Co, url: 'https://boards.greenhouse.io/gh'}\n")
+    args = ["--companies", str(cfg), "--rules", str(ROOT / "rules.yml"), "--output", str(tmp_path / "o.xlsx")]
+
+    main(args)
+    assert seen["age"] == 2                                       # rules.yml default
+    monkeypatch.setenv("JOBMON_MAX_AGE_DAYS", "30")
+    main(args)
+    assert seen["age"] == 30                                      # workflow input
+    monkeypatch.setenv("JOBMON_MAX_AGE_DAYS", "")
+    main(args + ["--max-age-days", "0"])
+    assert seen["age"] == 0                                       # CLI flag, 0 = no limit

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -40,6 +41,9 @@ def main(argv=None) -> int:
     p.add_argument("--rules", default=str(ROOT / "rules.yml"))
     p.add_argument("--output", default=str(ROOT / "output" / "jobs.xlsx"))
     p.add_argument("--only", help="run just companies whose name contains this text (case-insensitive)")
+    p.add_argument("--max-age-days", type=int, default=None,
+                   help="override the freshness window in rules.yml (0 = no limit); "
+                        "also read from the JOBMON_MAX_AGE_DAYS environment variable")
     p.add_argument("--check", action="store_true", help="validate companies.yml and count postings, then exit")
     args = p.parse_args(argv)
 
@@ -49,6 +53,12 @@ def main(argv=None) -> int:
     except (ConfigError, OSError, ValueError) as ex:
         print(f"::error::{ex}")
         return 2
+    override = args.max_age_days
+    if override is None and os.environ.get("JOBMON_MAX_AGE_DAYS", "").strip().isdigit():
+        override = int(os.environ["JOBMON_MAX_AGE_DAYS"].strip())
+    if override is not None:
+        rules.max_age_days = max(0, override)
+        print(f"Freshness window overridden: {'no limit' if rules.max_age_days == 0 else str(rules.max_age_days) + ' days'}")
     if args.only:
         companies = [c for c in companies if args.only.lower() in c.name.lower()]
     if not companies:

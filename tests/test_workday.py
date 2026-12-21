@@ -1,5 +1,6 @@
 import pytest
 
+from jobmon.netutil import PlatformLimit
 from conftest import TODAY, use_session
 from fakes import FakeResp, FakeSession, FakeWorkday, wd_posting
 from jobmon import pipeline
@@ -108,12 +109,41 @@ def test_company_status_is_partial_not_ok_after_a_midway_429(rules, store, monke
 
 
 def test_first_request_429_is_an_error_with_diagnostics(rules, store, monkeypatch):
+    rules.throttle_rounds = 0
     server = FakeWorkday([wd_posting(1)], fail_list_at=1)
     use_session(monkeypatch, FakeSession(server.routes()))
     o = pipeline.run([WD], rules, store, log=lambda m: None).outcomes[0]
     assert o.status == "error" and "rate limited" in o.message
     assert o.metrics.rate_limited == rules.retry.max_attempts and "Too many requests" in o.metrics.last_error
     assert o.metrics.retries == rules.retry.max_attempts - 1
+
+
+# ------------------------------------------- second try after a cooldown ---
+def test_throttled_site_is_tried_again_after_a_pause_and_recovers(rules, store, clock, monkeypatch):
+    server = FakeWorkday([wd_posting(i) for i in range(3)], fail_list_until=rules.retry.max_attempts)
+    use_session(monkeypatch, FakeSession(server.routes()))
+    o = pipeline.run([WD], rules, store, log=lambda m: None).outcomes[0]
+    assert o.status == "ok" and o.matches == 3
+    assert rules.throttle_cooldown in clock.sleeps                       # it really paused before trying again
+    assert o.metrics.rate_limited == rules.retry.max_attempts            # first-try 429s stay in the numbers
+    assert "second try" in o.message
+
+
+def test_still_throttled_after_the_second_try_stays_an_error(rules, store, clock, monkeypatch):
+    server = FakeWorkday([wd_posting(1)], fail_list_at=1)
+    use_session(monkeypatch, FakeSession(server.routes()))
+    o = pipeline.run([WD], rules, store, log=lambda m: None).outcomes[0]
+    assert o.status == "error" and o.metrics.rate_limited == 2 * rules.retry.max_attempts
+    assert store.company_states()[o.company.key]["consecutive_failures"] == 1   # one failed RUN, not two
+
+
+def test_no_second_try_when_the_time_budget_would_run_out(rules, store, clock, monkeypatch):
+    rules.platform_limits["workday"] = PlatformLimit(parallel_companies=1, max_concurrent_requests=1,
+                                                     min_interval_seconds=0, time_budget_seconds=100)   # 240s cooldown cannot fit
+    server = FakeWorkday([wd_posting(1)], fail_list_at=1)
+    use_session(monkeypatch, FakeSession(server.routes()))
+    o = pipeline.run([WD], rules, store, log=lambda m: None).outcomes[0]
+    assert o.status == "error" and rules.throttle_cooldown not in clock.sleeps
 
 
 # ------------------------------------------------------ descriptions ---

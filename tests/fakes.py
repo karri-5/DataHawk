@@ -57,11 +57,12 @@ def desc(required="3+ years of experience building data pipelines", extra=""):
 class FakeWorkday:
     """A pretend Workday tenant: a newest-first (or shuffled) list, details, and optional failures."""
 
-    def __init__(self, postings, *, facets=True, details=None, fail_list_at=None, fail_detail=None, page=20):
+    def __init__(self, postings, *, facets=True, details=None, fail_list_at=None, fail_list_until=None, fail_detail=None, page=20):
         self.postings, self.page = postings, page
         self.facets = facets
         self.details = details or {}
         self.fail_list_at = fail_list_at          # call number (1-based) from which list calls answer 429
+        self.fail_list_until = fail_list_until    # list calls 1..N answer 429, later ones work (a site that cools down)
         self.fail_detail = fail_detail or (lambda path: None)
         self.list_calls = 0
         self.detail_calls = []
@@ -72,7 +73,8 @@ class FakeWorkday:
 
     def _list(self, method, url, kw):
         self.list_calls += 1
-        if self.fail_list_at and self.list_calls >= self.fail_list_at:
+        if (self.fail_list_at and self.list_calls >= self.fail_list_at) or \
+                (self.fail_list_until and self.list_calls <= self.fail_list_until):
             return FakeResp({}, 429, {"Retry-After": "1"}, text="Too many requests")
         body = kw["json"]
         if body["limit"] == 1:

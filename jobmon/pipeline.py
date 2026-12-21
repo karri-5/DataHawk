@@ -306,6 +306,16 @@ def merge_rows(rows: list[Row]) -> list[Row]:
 
 
 # --------------------------------------------------------------------- run ---
+def _worth_second_try(out: CompanyOutcome) -> bool:
+    """Throttled (HTTP 429) and left with little or nothing: error, or partial with unread postings."""
+    return out.status in ("error", "partial") and out.metrics.rate_limited > 0
+
+
+def _better(new: CompanyOutcome, old: CompanyOutcome) -> bool:
+    rank = {"ok": 3, "partial": 2, "error": 1}
+    return (rank.get(new.status, 0), new.fetched) >= (rank.get(old.status, 0), old.fetched)
+
+
 def run(companies: list[Company], rules: Rules, store: Store, log: Callable[[str], None] = print,
         now: Optional[datetime] = None) -> RunResult:
     store.start_run(now)
@@ -327,21 +337,65 @@ def run(companies: list[Company], rules: Rules, store: Store, log: Callable[[str
 
     pools: list[ThreadPoolExecutor] = []
     futures = {}
+    deadlines: dict[str, Optional[float]] = {}
     try:
         for ats, group in work.items():
             lim = gates.limit(ats)
             deadline = netutil._clock() + lim.time_budget_seconds if lim.time_budget_seconds > 0 else None
+            deadlines[ats] = deadline
             pool = ThreadPoolExecutor(max_workers=max(1, lim.parallel_companies), thread_name_prefix=ats)
             pools.append(pool)
             for c in group:
                 known = store.load_known(c.key)
                 futures[pool.submit(process_company, c, rules, gates, known, deadline, log)] = c
+        throttled: list[tuple[Company, CompanyOutcome]] = []
         for fut in as_completed(futures):
             c = futures[fut]
             try:
                 out = fut.result()
             except Exception as ex:                                            # noqa: BLE001
                 out = CompanyOutcome(c, status="error", message=f"{type(ex).__name__}: {str(ex)[:160]}")
+            if _worth_second_try(out) and rules.throttle_rounds > 0:
+                throttled.append((c, out))                                     # decided after the first pass
+                continue
+            if out.status in ("ok", "partial", "error"):
+                store.save_outcome(out)
+            outcomes.append(out)
+
+        # ---- second try: leave throttled sites alone for a while, then ask again (same run) ----
+        for rnd in range(rules.throttle_rounds):
+            if not throttled:
+                break
+            soonest = min((deadlines[c.ats] for c, _ in throttled if deadlines.get(c.ats)), default=None)
+            if soonest is not None and netutil._clock() + rules.throttle_cooldown > soonest:
+                break                                                          # no time left: keep the first result
+            log(f"{len(throttled)} site(s) throttled - waiting {int(rules.throttle_cooldown)}s, then trying again")
+            netutil._sleep(rules.throttle_cooldown)
+            still: list[tuple[Company, CompanyOutcome]] = []
+            for c, first in throttled:
+                dl = deadlines.get(c.ats)
+                if dl is not None and netutil._clock() > dl:
+                    still.append((c, first))
+                    continue
+                again = process_company(c, rules, gates, store.load_known(c.key), dl, log)
+                again.message = (f"{again.message + '; ' if again.message else ''}"
+                                 f"second try after a {int(rules.throttle_cooldown)}s pause "
+                                 f"(first try: {first.metrics.rate_limited} x HTTP 429)")
+                again.metrics.rate_limited += first.metrics.rate_limited
+                again.metrics.requests += first.metrics.requests
+                again.metrics.retries += first.metrics.retries
+                again.metrics.wait_seconds += first.metrics.wait_seconds
+                again.metrics.last_error = again.metrics.last_error or first.metrics.last_error
+                if _better(again, first):
+                    if _worth_second_try(again):
+                        still.append((c, again))
+                    else:
+                        store.save_outcome(again) if again.status in ("ok", "partial", "error") else None
+                        outcomes.append(again)
+                else:
+                    still.append((c, first))
+            throttled = still
+        for c, out in throttled:                                               # whatever is left: record as-is
             if out.status in ("ok", "partial", "error"):
                 store.save_outcome(out)
             outcomes.append(out)

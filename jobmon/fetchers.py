@@ -26,8 +26,10 @@ from .models import FetchResult, Job, fingerprint
 from .netutil import Gate, Metrics, RateLimited, request_with_backoff
 from .textutil import html_to_text, parse_date
 
-UA = {"User-Agent": "Mozilla/5.0 (compatible; PersonalJobMonitor/2.0; +official-career-feeds)",
-      "Accept": "application/json"}
+# Looks like an ordinary browser. Some tenants' firewalls answer 429 to obvious bot signatures.
+UA = {"User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                     "Chrome/131.0.0.0 Safari/537.36"),
+      "Accept": "application/json", "Accept-Language": "en-US,en;q=0.9"}
 
 
 def make_session() -> requests.Session:

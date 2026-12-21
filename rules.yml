@@ -50,6 +50,10 @@ retry:
   max_delay_seconds: 60
   max_retry_after_seconds: 120       # if the server asks for longer, stop for this run and try next run
   max_total_wait_seconds: 240
+  # A site that is still throttling after the attempts above is left alone for a while (other companies keep
+  # going), then tried once more in the SAME run - a cooled-down IP often works minutes later. 0 rounds = off.
+  second_try_after_seconds: 240
+  second_try_rounds: 1
 
 # ------------------------------- 0. FRESHNESS ---------------------------------
 freshness:
@@ -90,6 +94,8 @@ exclude_title_patterns:
   - '\bfreelance\b'
   - '\bseasonal\b'
   - '\b(director|vice\s+president|vp|head\s+of|chief|distinguished|fellow)\b'
+  # Sales / recruiting / marketing roles that merely mention "data" in the title or text:
+  - '\b(account\s+(executive|manager|director)|sales\s+(development|representative|executive|manager)|business\s+development|recruit(er|ing)|talent\s+acquisition|customer\s+success)\b'
   # Uncomment to also drop new-grad / entry-level titles:
   # - '\b(new\s+grad(uate)?|entry[\s-]level|university\s+grad)\b'
 

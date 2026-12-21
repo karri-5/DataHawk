@@ -158,3 +158,17 @@ companies on custom sites that this code can't read.
 pip install pytest
 python -m pytest tests -q
 ```
+
+## When a site keeps answering HTTP 429
+
+Workday tenants differ a lot in how strict they are (in one real run Salesforce answered 104 requests without a single
+429 while others refused the very first one). DataHawk therefore:
+
+1. retries each request with exponential backoff and honors `Retry-After`;
+2. leaves a still-throttled company alone, carries on with the others, and after `retry.second_try_after_seconds`
+   (default 240s) tries it **once more in the same run** (`second_try_rounds: 0` turns this off);
+3. keeps what it already read and finishes the rest next run (status `partial`, earlier jobs "Carried over").
+
+The Run Summary's *Last error seen* column now shows the block page's title and the answering server's headers
+(for example `Server=AkamaiGHost`). If a tenant never works from GitHub Actions, that text tells you whether it is a
+rate limit or an outright block - an outright block needs a different IP (a self-hosted runner), not more retries.

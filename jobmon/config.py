@@ -128,6 +128,8 @@ class Rules:
     prune_days: int = 60                     # forget closed jobs after this long
     platform_limits: dict[str, PlatformLimit] = field(default_factory=dict)
     retry: RetryPolicy = field(default_factory=RetryPolicy)
+    throttle_cooldown: float = 240.0         # wait this long, then give throttled companies a second try in the same run
+    throttle_rounds: int = 1                 # how many second tries (0 = off)
     workday_max_list_jobs: int = 2000        # most postings read from one Workday list
     workday_stale_pages: int = 2             # stop after this many all-old pages (list is newest-first)
     workday_fallback_terms: list[str] = field(default_factory=list)
@@ -200,6 +202,8 @@ def load_rules(path: str | Path) -> Rules:
         prune_days=int(s.get("prune_closed_after_days", 60)),
         platform_limits=_load_limits(d.get("platform_limits")),
         retry=_load_retry(d.get("retry")),
+        throttle_cooldown=float((d.get("retry") or {}).get("second_try_after_seconds", 240)),
+        throttle_rounds=int((d.get("retry") or {}).get("second_try_rounds", 1)),
         workday_max_list_jobs=int(s.get("workday_max_list_jobs", 2000)),
         workday_stale_pages=int(s.get("workday_stale_pages", 2)),
         workday_fallback_terms=[str(t) for t in (s.get("workday_fallback_terms") or [])],

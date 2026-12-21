@@ -29,17 +29,17 @@
 # ---------------------------------------------------------------------------
 companies:
   # --- Greenhouse ---
-  - {name: Stripe,    url: "https://boards.greenhouse.io/stripe"}
-  - {name: Databricks, url: "https://boards.greenhouse.io/databricks"}
-  - {name: MongoDB,   url: "https://boards.greenhouse.io/mongodb"}
-  - {name: Datadog,   url: "https://boards.greenhouse.io/datadog"}
-  - {name: Airbnb,    url: "https://boards.greenhouse.io/airbnb"}
-  - {name: Coinbase,  url: "https://boards.greenhouse.io/coinbase"}
+  # - {name: Stripe,    url: "https://boards.greenhouse.io/stripe"}
+  # - {name: Databricks, url: "https://boards.greenhouse.io/databricks"}
+  # - {name: MongoDB,   url: "https://boards.greenhouse.io/mongodb"}
+  # - {name: Datadog,   url: "https://boards.greenhouse.io/datadog"}
+  # - {name: Airbnb,    url: "https://boards.greenhouse.io/airbnb"}
+  # - {name: Coinbase,  url: "https://boards.greenhouse.io/coinbase"}
 
-  # --- Ashby ---
-  - {name: OpenAI,    url: "https://jobs.ashbyhq.com/openai"}
-  - {name: Snowflake, url: "https://jobs.ashbyhq.com/snowflake"}
-  - {name: Notion,    url: "https://jobs.ashbyhq.com/notion"}
+  # # --- Ashby ---
+  # - {name: OpenAI,    url: "https://jobs.ashbyhq.com/openai"}
+  # - {name: Snowflake, url: "https://jobs.ashbyhq.com/snowflake"}
+  # - {name: Notion,    url: "https://jobs.ashbyhq.com/notion"}
 
   # --- Workday ---
   - {name: NVIDIA,     url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"}
@@ -48,6 +48,7 @@ companies:
   - {name: Salesforce, url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
   - {name: Adobe,      url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"}
   - {name: Cisco,      url: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"}
+  - {name: Elliot davis, url: "https://elliottdavis.wd5.myworkdayjobs.com/ED"}
 
   # --- Add yours below ---
   # - {name: Example Co, url: "https://jobs.lever.co/example"}

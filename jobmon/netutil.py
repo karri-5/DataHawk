@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import email.utils
 import random
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -150,11 +151,27 @@ def backoff_delay(attempt: int, policy: RetryPolicy) -> float:
     return ceiling / 2 + _uniform(0, ceiling / 2)
 
 
+_EDGE_HEADERS = ("Server", "Via", "CF-RAY", "X-Cache", "Akamai-GRN", "X-Akamai-Request-ID", "X-Request-Id", "X-RateLimit-Remaining")
+
+
 def _snippet(r: requests.Response, n: int = 140) -> str:
+    """Short, readable description of an error body. HTML block pages are reduced to their <title>/text."""
     try:
-        return " ".join((r.text or "")[:n].split())
+        text = r.text or ""
+        m = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+        if m:
+            return "page title: " + " ".join(m.group(1).split())[:n]
+        if "<" in text[:200]:
+            text = re.sub(r"(?is)<(style|script).*?</\1>|<[^>]+>", " ", text)
+        return " ".join(text.split())[:n]
     except Exception:                                          # noqa: BLE001
         return ""
+
+
+def _edge(r: requests.Response) -> str:
+    """Response headers that reveal WHO answered (CDN / WAF / app) - tells a block from a rate limit."""
+    got = [f"{h}={r.headers.get(h)[:40]}" for h in _EDGE_HEADERS if r.headers.get(h)]
+    return ", ".join(got)
 
 
 def request_with_backoff(session: requests.Session, gate: Gate, metrics: Metrics, method: str, url: str,
@@ -185,7 +202,8 @@ def request_with_backoff(session: requests.Session, gate: Gate, metrics: Metrics
             metrics.server_errors += not throttled
             metrics.last_error = (f"HTTP {resp.status_code}"
                                   + (f", Retry-After {resp.headers.get('Retry-After')}" if retry_after is not None else "")
-                                  + (f", body: {_snippet(resp)}" if _snippet(resp) else ""))
+                                  + (f", body: {_snippet(resp)}" if _snippet(resp) else "")
+                                  + (f", headers: {_edge(resp)}" if _edge(resp) else ""))
         else:
             metrics.server_errors += 1
             metrics.last_error = f"{type(error).__name__}: {str(error)[:120]}"

@@ -54,8 +54,9 @@ def detect_ats(url: str) -> dict:
         if parts:
             return {"ats": "smartrecruiters", "slug": parts[0]}
     elif host.endswith("myworkdayjobs.com"):
-        site = next((p for p in parts if not _LOCALE.match(p) and p.lower() not in ("job", "jobs")), "")
-        if site:
+        # the site is the first path part after an optional locale (en-US); a site may itself be called "jobs"
+        site = next((p for p in parts if not _LOCALE.match(p)), "")
+        if site and site.lower() != "job":
             return {"ats": "workday", "host": host, "tenant": host.split(".")[0], "site": site}
     raise ConfigError(
         f"can't tell which job platform '{host}' uses. Supported: Greenhouse, Lever, Ashby, "
@@ -82,7 +83,11 @@ def load_companies(path: str | Path) -> list[Company]:
         try:
             info: dict = {}
             if e.get("url"):
-                info = detect_ats(str(e["url"]))
+                try:
+                    info = detect_ats(str(e["url"]))
+                except ConfigError:
+                    if not (e.get("ats") or e.get("slug")):      # explicit fields below can still describe the board
+                        raise
             for key in ("ats", "slug", "host", "tenant", "site", "region"):
                 if e.get(key):
                     info[key] = str(e[key]).strip()

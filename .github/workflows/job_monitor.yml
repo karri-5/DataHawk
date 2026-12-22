@@ -9,15 +9,10 @@ on:
         required: false
         default: ""
 
-  # Three automatic runs a day. GitHub cron is always UTC.
-  #   13:17 UTC = morning    (8:17 AM Eastern / 5:17 AM Pacific, standard time)
-  #   18:17 UTC = afternoon  (1:17 PM Eastern / 10:17 AM Pacific)
-  #   23:17 UTC = evening    (6:17 PM Eastern / 3:17 PM Pacific)
-  # Change the hours below to shift them. (Runs can start a few minutes late when GitHub is busy.)
+  # One automatic run a day at 4:07 PM Arizona time (MST, no daylight saving) = 23:07 UTC. GitHub cron is always UTC.
+  # The odd minute is deliberate: runs scheduled exactly on the hour are the ones GitHub delays most.
   schedule:
-    - cron: "17 13 * * *"
-    - cron: "17 18 * * *"
-    - cron: "17 23 * * *"
+    - cron: "7 23 * * *"
 
 permissions:
   contents: write        # needed to commit output/jobs.xlsx back to the repo
@@ -30,7 +25,7 @@ concurrency:
 jobs:
   run-monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4

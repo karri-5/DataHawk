@@ -36,7 +36,7 @@ platform_limits:
     parallel_companies: 1
     max_concurrent_requests: 1
     min_interval_seconds: 2.5
-    time_budget_seconds: 1500        # after 25 min, remaining Workday companies wait for the next run (oldest-checked go first)
+    time_budget_seconds: 4500        # after 75 min, remaining Workday companies wait for the next run (oldest-checked go first)
   smartrecruiters:
     parallel_companies: 2
     max_concurrent_requests: 2

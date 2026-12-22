@@ -1,55 +1,1995 @@
-# ---------------------------------------------------------------------------
-# COMPANIES TO MONITOR  (edit freely - this is the only list the bot reads)
-#
-# Easiest way to add a company: paste the URL of its OFFICIAL careers/job board.
-# The platform (ATS) is detected from the URL. Supported URL shapes:
-#
-#   Greenhouse       https://boards.greenhouse.io/<slug>   or  https://job-boards.greenhouse.io/<slug>
-#   Lever            https://jobs.lever.co/<slug>
-#   Ashby            https://jobs.ashbyhq.com/<slug>
-#   SmartRecruiters  https://jobs.smartrecruiters.com/<Slug>
-#   Workday          https://<tenant>.wd<N>.myworkdayjobs.com/<SiteName>
-#
-# Tip: open the company's careers page, click any job, and look at the address
-# bar - it usually reveals the platform and slug.
-#
-# If a company's careers page is NOT on one of these platforms (a fully custom
-# site), it can't be read by this bot; it will show up as "unsupported" in the
-# Run Summary sheet.
-#
-# Optional per-company keys:
-#   enabled: false      skip it without deleting the line
-#   id: some-name       stable id used in job ids (default: the name, lower-cased). Don't change it later or
-#                       the company's job history starts over.
-#   h1b_history: "..."  YOUR notes on the EMPLOYER's sponsorship track record (e.g. "Files H-1B petitions;
-#   h1b_note: "..."     accepts transfers"). Shown in its own column, never mixed with a job's own policy.
-#   ats / slug / host / tenant / site / region   explicit settings instead of url
-#
-# Check your list any time with:   python -m jobmon --check
-# ---------------------------------------------------------------------------
+# DataHawk V2 company registry — 174 employers (2026-12-21)
+# 164 finance/legal/risk-related employers + 10 technology employers.
+# HIGH priority = recommended focus list (35); current V2 schedules all enabled entries equally.
+# enabled: true = recognized ATS URL derived from indexed public listings or the previous V2 config.
+# enabled: false = official/custom career portal needs a connector or endpoint confirmation.
+# No live API health check was performed; the public source URL is evidence of a board,
+# not a guarantee of successful ingestion. Workday throttling, caps, and site migration can affect coverage.
+# 'source_url', 'endpoint_status', 'notes', and 'category' are informational fields ignored by V2.
+# Existing profile prefers banking/payments/financial_services/fintech. For more domain weight,
+# add insurance, accounting_tax, legal_services to preferred_industries in profile.yml.
+# Keep existing job filters and H-1B sponsorship rules in rules.yml; they are not changed here.
+# Check a board from repo root: python -m jobmon --check --only "Baker Tilly"
+# Verify full configuration: python -m jobmon --check
 companies:
-  # --- Greenhouse ---
-  # - {name: Stripe,    url: "https://boards.greenhouse.io/stripe"}
-  # - {name: Databricks, url: "https://boards.greenhouse.io/databricks"}
-  # - {name: MongoDB,   url: "https://boards.greenhouse.io/mongodb"}
-  # - {name: Datadog,   url: "https://boards.greenhouse.io/datadog"}
-  # - {name: Airbnb,    url: "https://boards.greenhouse.io/airbnb"}
-  # - {name: Coinbase,  url: "https://boards.greenhouse.io/coinbase"}
 
-  # # --- Ashby ---
-  # - {name: OpenAI,    url: "https://jobs.ashbyhq.com/openai"}
-  # - {name: Snowflake, url: "https://jobs.ashbyhq.com/snowflake"}
-  # - {name: Notion,    url: "https://jobs.ashbyhq.com/notion"}
+  # --- Banking and credit cards ---
+  - name: American Express
+    id: american-express
+    industry: banking
+    priority: high
+    enabled: false
+    url: https://careers.americanexpress.com/en/sites/CX_1/jobs
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://careers.americanexpress.com/en/sites/CX_1/jobs?intlink=us-amex-career-en-us-corporate-function-findjobsutm_medium
+  - name: JPMorgan Chase
+    id: jpmorgan-chase
+    industry: banking
+    priority: high
+    enabled: false
+    url: https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs?gh_src=greater%2525253ASATX+job+board
+  - name: Bank of America
+    id: bank-of-america
+    industry: banking
+    priority: high
+    enabled: true
+    url: https://ghr.wd1.myworkdayjobs.com/Lateral-US
+    ats: workday
+    host: ghr.wd1.myworkdayjobs.com
+    tenant: ghr
+    site: Lateral-US
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://ghr.wd1.myworkdayjobs.com/Lateral-US/job/Phoenix/Client-Services-Representative-II-Small-Business-Deposits_26039144
+  - name: Wells Fargo
+    id: wells-fargo
+    industry: banking
+    priority: high
+    enabled: true
+    url: https://wf.wd1.myworkdayjobs.com/WellsFargoJobs
+    ats: workday
+    host: wf.wd1.myworkdayjobs.com
+    tenant: wf
+    site: WellsFargoJobs
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://wf.wd1.myworkdayjobs.com/en-US/WellsFargoJobs/job/Personal-Banker-40-hours-Ahwatukee_R-571225-1
+  - name: Citigroup (Citi)
+    id: citigroup
+    industry: banking
+    priority: high
+    enabled: false
+    url: https://jobs.citi.com/search-jobs
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://jobs.citi.com/search-jobs?keywords=apply
+  - name: Capital One (including Discover)
+    id: capital-one
+    industry: banking
+    priority: high
+    enabled: true
+    url: https://capitalone.wd12.myworkdayjobs.com/capital_one
+    ats: workday
+    host: capitalone.wd12.myworkdayjobs.com
+    tenant: capitalone
+    site: capital_one
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://capitalone.wd12.myworkdayjobs.com/en-US/capital_one/job/Phoenix-AZ/Relationship-Manager_R1006602-1
+    notes: Capital One group listing; separate subsidiary board coverage not established.
+  - name: Goldman Sachs
+    id: goldman-sachs
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://hdpc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LATERALHIRING
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://hdpc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LATERALHIRING
+  - name: Morgan Stanley
+    id: morgan-stanley
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://ms.wd5.myworkdayjobs.com/External
+    ats: workday
+    host: ms.wd5.myworkdayjobs.com
+    tenant: ms
+    site: External
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://ms.wd5.myworkdayjobs.com/en-US/External/job/Tempe-Arizona-United-States-of-America/Vice-President--Financial-Planning-Director---Western-Region_JR014245
+  - name: U.S. Bank
+    id: u-s-bank
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://usbank.wd1.myworkdayjobs.com/US_Bank_Careers
+    ats: workday
+    host: usbank.wd1.myworkdayjobs.com
+    tenant: usbank
+    site: US_Bank_Careers
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://usbank.wd1.myworkdayjobs.com/US_Bank_Careers/job/Saint-Paul-MN/Corp-Trust-Finl-Mgmt-Analyst-4_2026-0038049-1
+  - name: PNC Financial Services
+    id: pnc-financial-services
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://pnc.wd5.myworkdayjobs.com/External
+    ats: workday
+    host: pnc.wd5.myworkdayjobs.com
+    tenant: pnc
+    site: External
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://pnc.wd5.myworkdayjobs.com/en-US/External/job/DE---Seaford/Relationship-Banker-Business-Specialist_R244141-1
+  - name: Truist Financial
+    id: truist-financial
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://truist.wd1.myworkdayjobs.com/Careers
+    ats: workday
+    host: truist.wd1.myworkdayjobs.com
+    tenant: truist
+    site: Careers
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://truist.wd1.myworkdayjobs.com/Careers/job/Charlotte-NC/Wholesale-Credit-Delivery-Analyst-1_R0120919
+  - name: BNY
+    id: bny
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers/jobs
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers/jobs
+  - name: State Street
+    id: state-street
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://statestreet.wd1.myworkdayjobs.com/Global
+    ats: workday
+    host: statestreet.wd1.myworkdayjobs.com
+    tenant: statestreet
+    site: Global
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://statestreet.wd1.myworkdayjobs.com/en-US/Global/job/North-America-Portfolio-Analyst--Officer_R-799261
+  - name: Northern Trust
+    id: northern-trust
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://ntrs.wd1.myworkdayjobs.com/northerntrust
+    ats: workday
+    host: ntrs.wd1.myworkdayjobs.com
+    tenant: ntrs
+    site: northerntrust
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://ntrs.wd1.myworkdayjobs.com/northerntrust/job/Tempe-AZ/Client-Service-Representative--Wealth-Management_R164613
+  - name: Citizens Financial Group
+    id: citizens-financial-group
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://jobs.citizensbank.com/en/search-jobs
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://jobs.citizensbank.com/en/search-jobs
+  - name: Fifth Third Bank
+    id: fifth-third-bank
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://fifththird.wd5.myworkdayjobs.com/53careers
+    ats: workday
+    host: fifththird.wd5.myworkdayjobs.com
+    tenant: fifththird
+    site: 53careers
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://fifththird.wd5.myworkdayjobs.com/en-US/53careers/job/Phoenix-AZ/Personal-Banker-Associate-I---Happy-Valley_R75409
+  - name: Huntington Bancshares
+    id: huntington-bancshares
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://huntington.wd12.myworkdayjobs.com/HNBcareers
+    ats: workday
+    host: huntington.wd12.myworkdayjobs.com
+    tenant: huntington
+    site: HNBcareers
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://huntington.wd12.myworkdayjobs.com/HNBcareers/job/Columbus-OH/Customer-Advocate-III_R0078569-1
+  - name: KeyBank
+    id: keybank
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://keybank.wd5.myworkdayjobs.com/External_Career_Site
+    ats: workday
+    host: keybank.wd5.myworkdayjobs.com
+    tenant: keybank
+    site: External_Career_Site
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://keybank.wd5.myworkdayjobs.com/External_Career_Site/job/Director--Commercial-Sales-Performance-Management_R-42887
+  - name: Regions Financial
+    id: regions-financial
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://careers.regions.com/us/en/search-results
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://careers.regions.com/us/en/search-results
+  - name: Western Alliance Bank
+    id: western-alliance-bank
+    industry: banking
+    priority: high
+    enabled: true
+    url: https://westernalliancebank.wd5.myworkdayjobs.com/WAB
+    ats: workday
+    host: westernalliancebank.wd5.myworkdayjobs.com
+    tenant: westernalliancebank
+    site: WAB
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://westernalliancebank.wd5.myworkdayjobs.com/en-US/WAB/job/Preferred-Banking-Advisor_R13886
+  - name: BMO
+    id: bmo
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://bmo.wd3.myworkdayjobs.com/External
+    ats: workday
+    host: bmo.wd3.myworkdayjobs.com
+    tenant: bmo
+    site: External
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://bmo.wd3.myworkdayjobs.com/External/job/Tempe-AZ-USA/Dedicated-Client-Service-Advisor_R260030731?source=LAYIQ
+  - name: TD Bank
+    id: td-bank
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://td.wd3.myworkdayjobs.com/TD_Bank_Careers
+    ats: workday
+    host: td.wd3.myworkdayjobs.com
+    tenant: td
+    site: TD_Bank_Careers
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://td.wd3.myworkdayjobs.com/en-US/TD_Bank_Careers/job/Wildwood-New-Jersey/Relationship-Banker-I---Wildwood--40-hour-_R_1522119
+  - name: Santander US
+    id: santander-us
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://santander.wd3.myworkdayjobs.com/SantanderCareers
+    ats: workday
+    host: santander.wd3.myworkdayjobs.com
+    tenant: santander
+    site: SantanderCareers
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://santander.wd3.myworkdayjobs.com/SantanderCareers/job/Madison-Ave-Corp/XMLNAME-2028-Markets--Sales---Trading--Summer-Analyst-Program_Req1638400
+  - name: Barclays US
+    id: barclays-us
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays
+    ats: workday
+    host: barclays.wd3.myworkdayjobs.com
+    tenant: barclays
+    site: External_Career_Site_Barclays
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays/job/New-York-745-7th-Avenue/US-Credit-Client-Strategy--VP_JR-0000138652-1
+  - name: Deutsche Bank US
+    id: deutsche-bank-us
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://db.wd3.myworkdayjobs.com/DBWebsite
+    ats: workday
+    host: db.wd3.myworkdayjobs.com
+    tenant: db
+    site: DBWebsite
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://db.wd3.myworkdayjobs.com/en-US/DBWebsite/job/Loan-Operations-Analyst_R0461442
+  - name: RBC (US operations)
+    id: rbc
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://jobs.rbc.com/ca/en/unitedstates
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://jobs.rbc.com/ca/en/unitedstates?rk=l-united-states&s=1
+  - name: HSBC US
+    id: hsbc-us
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://portal.careers.hsbc.com/careers?domain=hsbc.com
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://portal.careers.hsbc.com/careers?domain=hsbc.com&pid=563774612819961
+  - name: First Citizens Bank
+    id: first-citizens-bank
+    industry: banking
+    priority: normal
+    enabled: false
+    url: https://jobs.firstcitizens.com/
+    category: Banking and credit cards
+    endpoint_status: requires_connector
+    source_url: https://jobs.firstcitizens.com/
+  - name: M&T Bank
+    id: m-t-bank
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://mtb.wd5.myworkdayjobs.com/MTB
+    ats: workday
+    host: mtb.wd5.myworkdayjobs.com
+    tenant: mtb
+    site: MTB
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://mtb.wd5.myworkdayjobs.com/en-US/MTB/job/Rockville-MD/Pipeline-Universal-Banker_R92455
+  - name: Ally Financial
+    id: ally-financial
+    industry: banking
+    priority: normal
+    enabled: true
+    url: https://ally.wd1.myworkdayjobs.com/Ally
+    ats: workday
+    host: ally.wd1.myworkdayjobs.com
+    tenant: ally
+    site: Ally
+    category: Banking and credit cards
+    endpoint_status: indexed_supported_board
+    source_url: https://ally.wd1.myworkdayjobs.com/en-US/Ally/job/Customer-Solutions-Representative---Collector---Remote---AR--MI--NC--PA-Only---Starting-November-or-December-of-2026_R2600433
 
-  # --- Workday ---
-  # - {name: NVIDIA,     url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"}
-  # - {name: Mastercard, url: "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers"}
-  # - {name: Visa,       url: "https://visa.wd5.myworkdayjobs.com/Visa"}
-  # - {name: Salesforce, url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
-  # - {name: Adobe,      url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"}
-  # - {name: Cisco,      url: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"}
-  - {name: Elliot Davis,      url: "https://elliottdavis.wd5.myworkdayjobs.com/ED"}
+  # --- Payments, fintech and consumer finance ---
+  - name: Visa
+    id: visa
+    industry: payments
+    priority: high
+    enabled: true
+    url: https://visa.wd5.myworkdayjobs.com/Visa
+    ats: workday
+    host: visa.wd5.myworkdayjobs.com
+    tenant: visa
+    site: Visa
+    category: Payments, fintech and consumer finance
+    endpoint_status: inherited_config
+    source_url: https://visa.wd5.myworkdayjobs.com/Visa
+    notes: Original V2 configuration; test availability before production.
+  - name: Mastercard
+    id: mastercard
+    industry: payments
+    priority: high
+    enabled: true
+    url: https://mastercard.wd1.myworkdayjobs.com/CorporateCareers
+    ats: workday
+    host: mastercard.wd1.myworkdayjobs.com
+    tenant: mastercard
+    site: CorporateCareers
+    category: Payments, fintech and consumer finance
+    endpoint_status: inherited_config
+    source_url: https://mastercard.wd1.myworkdayjobs.com/CorporateCareers
+    notes: Original V2 configuration; test availability before production.
+  - name: Synchrony Financial
+    id: synchrony-financial
+    industry: fintech
+    priority: high
+    enabled: true
+    url: https://synchronyfinancial.wd5.myworkdayjobs.com/careers
+    ats: workday
+    host: synchronyfinancial.wd5.myworkdayjobs.com
+    tenant: synchronyfinancial
+    site: careers
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://synchronyfinancial.wd5.myworkdayjobs.com/careers/job/AVP--Model-Validation_2601502-1
+  - name: Stripe
+    id: stripe
+    industry: payments
+    priority: high
+    enabled: true
+    url: https://boards.greenhouse.io/stripe
+    ats: greenhouse
+    category: Payments, fintech and consumer finance
+    endpoint_status: inherited_config
+    source_url: https://boards.greenhouse.io/stripe
+    notes: Original V2 configuration; test availability before production.
+  - name: PayPal
+    id: paypal
+    industry: payments
+    priority: high
+    enabled: true
+    url: https://paypal.wd1.myworkdayjobs.com/jobs
+    ats: workday
+    host: paypal.wd1.myworkdayjobs.com
+    tenant: paypal
+    site: jobs
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://paypal.wd1.myworkdayjobs.com/en-US/jobs/job/Sr-Account-Manager_R0138014
+  - name: Block (Square)
+    id: block
+    industry: fintech
+    priority: normal
+    enabled: false
+    url: https://block.xyz/careers/jobs
+    category: Payments, fintech and consumer finance
+    endpoint_status: requires_connector
+    source_url: https://block.xyz/careers/jobs
+  - name: Fiserv
+    id: fiserv
+    industry: payments
+    priority: high
+    enabled: true
+    url: https://fiserv.wd5.myworkdayjobs.com/EXT
+    ats: workday
+    host: fiserv.wd5.myworkdayjobs.com
+    tenant: fiserv
+    site: EXT
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://fiserv.wd5.myworkdayjobs.com/EXT/job/Berkeley-Heights-New-Jersey/Direct-Express-Operations-Analyst_R-10408952
+  - name: FIS
+    id: fis
+    industry: payments
+    priority: high
+    enabled: true
+    url: https://fis.wd5.myworkdayjobs.com/searchjobs
+    ats: workday
+    host: fis.wd5.myworkdayjobs.com
+    tenant: fis
+    site: searchjobs
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://fis.wd5.myworkdayjobs.com/searchjobs/job/US-PA-PIT-1000-Virtual/Manager--BPS-Client-Service---Support_JR0311591
+  - name: Global Payments
+    id: global-payments
+    industry: payments
+    priority: normal
+    enabled: true
+    url: https://tsys.wd1.myworkdayjobs.com/TSYS
+    ats: workday
+    host: tsys.wd1.myworkdayjobs.com
+    tenant: tsys
+    site: TSYS
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://tsys.wd1.myworkdayjobs.com/en-US/TSYS/job/Data-Engineer_R0073513-1
+    notes: Public TSYS group board; may cover only part of the employer group.
+  - name: Bread Financial
+    id: bread-financial
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://alliancedata.wd5.myworkdayjobs.com/breadfinancial_US
+    ats: workday
+    host: alliancedata.wd5.myworkdayjobs.com
+    tenant: alliancedata
+    site: breadfinancial_US
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://alliancedata.wd5.myworkdayjobs.com/breadfinancial_US/job/Senior-Dataiku-Enablement_R1013519
+  - name: WEX
+    id: wex
+    industry: payments
+    priority: normal
+    enabled: true
+    url: https://wexinc.wd5.myworkdayjobs.com/WEXInc
+    ats: workday
+    host: wexinc.wd5.myworkdayjobs.com
+    tenant: wexinc
+    site: WEXInc
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://wexinc.wd5.myworkdayjobs.com/WEXInc/job/US---Remote/Customer-Service-Specialist---NAM--multiple-shifts-available-_R23580
+  - name: ACI Worldwide
+    id: aci-worldwide
+    industry: payments
+    priority: normal
+    enabled: false
+    url: https://ebwg.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
+    category: Payments, fintech and consumer finance
+    endpoint_status: requires_connector
+    source_url: https://ebwg.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
+  - name: Marqeta
+    id: marqeta
+    industry: payments
+    priority: normal
+    enabled: true
+    url: https://jobs.ashbyhq.com/marqeta-inc
+    ats: ashby
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://jobs.ashbyhq.com/marqeta-inc/93f510fa-1b51-4b62-bffc-a9f7a4a92e6a/
+  - name: Plaid
+    id: plaid
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://jobs.ashbyhq.com/plaid
+    ats: ashby
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://jobs.ashbyhq.com/plaid/94752cfc-4a62-48c9-bcc0-e5f7f1905be6/?src=linkedin
+  - name: SoFi
+    id: sofi
+    industry: fintech
+    priority: normal
+    enabled: false
+    url: https://www.sofi.com/careers/
+    category: Payments, fintech and consumer finance
+    endpoint_status: requires_connector
+    source_url: https://www.sofi.com/careers/?trk=public_profile__posts-text
+  - name: Chime
+    id: chime
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/Chime
+    ats: greenhouse
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/Chime/jobs/8928783002
+  - name: Affirm
+    id: affirm
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/affirm
+    ats: greenhouse
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/affirm
+  - name: Robinhood
+    id: robinhood
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/robinhood
+    ats: greenhouse
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/robinhood/jobs/8356970?gh_jid=8356970&gh_src=rolewire.app&t=gh_src%3D
+  - name: Coinbase
+    id: coinbase
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://boards.greenhouse.io/coinbase
+    ats: greenhouse
+    category: Payments, fintech and consumer finance
+    endpoint_status: inherited_config
+    source_url: https://boards.greenhouse.io/coinbase
+  - name: Ramp
+    id: ramp
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://jobs.ashbyhq.com/ramp
+    ats: ashby
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://jobs.ashbyhq.com/ramp/d64609dd-c391-45a2-bfdb-c1bb34e8f93c?_bhlid=c84eba79646861fe92442a2edd6442bcd29326ff
+  - name: Brex
+    id: brex
+    industry: fintech
+    priority: normal
+    enabled: false
+    url: https://www.brex.com/careers
+    category: Payments, fintech and consumer finance
+    endpoint_status: requires_connector
+    source_url: https://www.brex.com/careers?gh_jid=8936631002
+  - name: Upstart
+    id: upstart
+    industry: fintech
+    priority: normal
+    enabled: false
+    url: https://careers.upstart.com/jobs/search
+    category: Payments, fintech and consumer finance
+    endpoint_status: requires_connector
+    source_url: https://careers.upstart.com/jobs/search
+  - name: LendingClub
+    id: lendingclub
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://lendingclub.wd1.myworkdayjobs.com/External
+    ats: workday
+    host: lendingclub.wd1.myworkdayjobs.com
+    tenant: lendingclub
+    site: External
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://lendingclub.wd1.myworkdayjobs.com/External/job/United-States-Remote/Credit-Analyst_R0007437
+  - name: Upgrade
+    id: upgrade
+    industry: fintech
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/Upgrade
+    ats: greenhouse
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/Upgrade
+  - name: Early Warning Services (Zelle)
+    id: early-warning-services
+    industry: payments
+    priority: normal
+    enabled: true
+    url: https://earlywarning.wd5.myworkdayjobs.com/earlywarningcareers
+    ats: workday
+    host: earlywarning.wd5.myworkdayjobs.com
+    tenant: earlywarning
+    site: earlywarningcareers
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://earlywarning.wd5.myworkdayjobs.com/earlywarningcareers/job/scottsdale/employee-service-desk-analyst-ii_req2026643
+  - name: BILL
+    id: bill
+    industry: fintech
+    priority: normal
+    enabled: false
+    url: https://www.bill.com/careers/
+    category: Payments, fintech and consumer finance
+    endpoint_status: requires_connector
+    source_url: https://www.bill.com/careers/
+  - name: Remitly
+    id: remitly
+    industry: payments
+    priority: normal
+    enabled: true
+    url: https://remitly.wd5.myworkdayjobs.com/Remitly_Careers
+    ats: workday
+    host: remitly.wd5.myworkdayjobs.com
+    tenant: remitly
+    site: Remitly_Careers
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://remitly.wd5.myworkdayjobs.com/en-US/Remitly_Careers/job/Treasury-Analyst_R_107291
+  - name: Western Union
+    id: western-union
+    industry: payments
+    priority: normal
+    enabled: true
+    url: https://westernunion.wd5.myworkdayjobs.com/WesternUnionJobs
+    ats: workday
+    host: westernunion.wd5.myworkdayjobs.com
+    tenant: westernunion
+    site: WesternUnionJobs
+    category: Payments, fintech and consumer finance
+    endpoint_status: indexed_supported_board
+    source_url: https://westernunion.wd5.myworkdayjobs.com/en-US/WesternUnionJobs/job/Business-Development-Executive-in-Arizona-and-Nevada_JR0130868
 
-  # --- Add yours below ---
-  # - {name: Example Co, url: "https://jobs.lever.co/example"}
-  # - {name: Another Co, url: "https://example.wd1.myworkdayjobs.com/Careers", enabled: false}
+  # --- Investment, wealth and asset management ---
+  - name: Fidelity Investments
+    id: fidelity-investments
+    industry: financial_services
+    priority: high
+    enabled: true
+    url: https://fmr.wd1.myworkdayjobs.com/FidelityCareers
+    ats: workday
+    host: fmr.wd1.myworkdayjobs.com
+    tenant: fmr
+    site: FidelityCareers
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://fmr.wd1.myworkdayjobs.com/FidelityCareers/job/Boston-MA/Analyst--Quantitative-Investment-Management_2139504
+  - name: BlackRock
+    id: blackrock
+    industry: financial_services
+    priority: high
+    enabled: true
+    url: https://blackrock.wd1.myworkdayjobs.com/BlackRock_Professional
+    ats: workday
+    host: blackrock.wd1.myworkdayjobs.com
+    tenant: blackrock
+    site: BlackRock_Professional
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://blackrock.wd1.myworkdayjobs.com/en-US/BlackRock_Professional/job/Associate--BlackRock-Manager-Research---Public-Equity-Investment-Due-Diligence--Multi-Asset-Strategies---Solutions--MASS-_R267417
+  - name: Vanguard
+    id: vanguard
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://vanguard.wd5.myworkdayjobs.com/vanguard_external
+    ats: workday
+    host: vanguard.wd5.myworkdayjobs.com
+    tenant: vanguard
+    site: vanguard_external
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://vanguard.wd5.myworkdayjobs.com/vanguard_external/job/Scottsdale-AZ/Inbound-Sales-Consultant_184353
+  - name: Charles Schwab
+    id: charles-schwab
+    industry: financial_services
+    priority: high
+    enabled: false
+    url: https://www.schwabjobs.com/en/search-jobs
+    category: Investment, wealth and asset management
+    endpoint_status: requires_connector
+    source_url: https://www.schwabjobs.com/en/search-jobs
+  - name: T. Rowe Price
+    id: t-rowe-price
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://troweprice.wd5.myworkdayjobs.com/TRowePrice
+    ats: workday
+    host: troweprice.wd5.myworkdayjobs.com
+    tenant: troweprice
+    site: TRowePrice
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://troweprice.wd5.myworkdayjobs.com/en-US/TRowePrice/job/Owings-Mills-MD/Program-Manager--Brokerage-Transformation-and-Operations_81884-1
+  - name: Franklin Templeton
+    id: franklin-templeton
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://franklintempleton.wd5.myworkdayjobs.com/Primary-External-1
+    ats: workday
+    host: franklintempleton.wd5.myworkdayjobs.com
+    tenant: franklintempleton
+    site: Primary-External-1
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://franklintempleton.wd5.myworkdayjobs.com/en-US/Primary-External-1/job/New-York-New-York-United-States-of-America/Client-Onboarding-Associate_868221
+  - name: Invesco
+    id: invesco
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://invesco.wd1.myworkdayjobs.com/IVZ
+    ats: workday
+    host: invesco.wd1.myworkdayjobs.com
+    tenant: invesco
+    site: IVZ
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://invesco.wd1.myworkdayjobs.com/en-US/IVZ/job/Senior-ETF-Specialist_R-16130
+  - name: Capital Group
+    id: capital-group
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://capgroup.wd1.myworkdayjobs.com/capitalgroupcareers
+    ats: workday
+    host: capgroup.wd1.myworkdayjobs.com
+    tenant: capgroup
+    site: capitalgroupcareers
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://capgroup.wd1.myworkdayjobs.com/capitalgroupcareers/job/Los-Angeles/Investment-Information-Writer_JR7815
+  - name: Edward Jones
+    id: edward-jones
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://edwardjones-iaynqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs
+    category: Investment, wealth and asset management
+    endpoint_status: requires_connector
+    source_url: https://edwardjones-iaynqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs
+  - name: Raymond James
+    id: raymond-james
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://raymondjames.wd1.myworkdayjobs.com/RaymondJamesCareers
+    ats: workday
+    host: raymondjames.wd1.myworkdayjobs.com
+    tenant: raymondjames
+    site: RaymondJamesCareers
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://raymondjames.wd1.myworkdayjobs.com/RaymondJamesCareers/job/Scottsdale-Arizona---United-States/Registered-Client-Service-Associate--Scottsdale--AZ-_R-0013997
+  - name: LPL Financial
+    id: lpl-financial
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://lplfinancial.wd1.myworkdayjobs.com/External
+    ats: workday
+    host: lplfinancial.wd1.myworkdayjobs.com
+    tenant: lplfinancial
+    site: External
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://lplfinancial.wd1.myworkdayjobs.com/External/job/Tempe/Banking-Service-Associate-Professional_R-055459-1
+  - name: Ameriprise Financial
+    id: ameriprise-financial
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://ameriprise.wd5.myworkdayjobs.com/Ameriprise
+    ats: workday
+    host: ameriprise.wd5.myworkdayjobs.com
+    tenant: ameriprise
+    site: Ameriprise
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://ameriprise.wd5.myworkdayjobs.com/Ameriprise/job/Scottsdale-Arizona/Client-Service-Associate_R26_4252
+  - name: UBS (US operations)
+    id: ubs
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://jobs.ubs.com/TGnewUI/Search/home/HomeWithPreLoad?LinkID=6014%3D273913_5049&PageType=searchResults&SearchType=linkquery&partnerid=25008&siteid=5012
+    category: Investment, wealth and asset management
+    endpoint_status: requires_connector
+    source_url: https://jobs.ubs.com/TGnewUI/Search/home/HomeWithPreLoad?LinkID=6014%3D273913_5049&PageType=searchResults&SearchType=linkquery&partnerid=25008&siteid=5012
+  - name: Blackstone
+    id: blackstone
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://blackstone.wd1.myworkdayjobs.com/BX_External_Site
+    ats: workday
+    host: blackstone.wd1.myworkdayjobs.com
+    tenant: blackstone
+    site: BX_External_Site
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://blackstone.wd1.myworkdayjobs.com/en-US/BX_External_Site/job/Meet-Blackstone---2028-Associate-Opportunities_41798
+  - name: Apollo Global Management
+    id: apollo-global-management
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://athene.wd5.myworkdayjobs.com/Apollo_Careers
+    ats: workday
+    host: athene.wd5.myworkdayjobs.com
+    tenant: athene
+    site: Apollo_Careers
+    category: Investment, wealth and asset management
+    endpoint_status: indexed_supported_board
+    source_url: https://athene.wd5.myworkdayjobs.com/Apollo_Careers/job/New-York-New-York/Institutional-Client-Group-Analyst-Associate_R255350
+  - name: KKR
+    id: kkr
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://www.kkr.com/careers/career-opportunities
+    category: Investment, wealth and asset management
+    endpoint_status: requires_connector
+    source_url: https://www.kkr.com/careers/career-opportunities
+
+  # --- Financial data, exchanges, credit and compliance ---
+  - name: Bloomberg
+    id: bloomberg
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://bloomberg.com/company/
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: career_url_unverified
+    source_url: https://bloomberg.com/company/
+    notes: Company homepage only; career-board URL not verified.
+  - name: S&P Global
+    id: s-p-global
+    industry: financial_services
+    priority: high
+    enabled: true
+    url: https://spgi.wd5.myworkdayjobs.com/SPGI_Careers
+    ats: workday
+    host: spgi.wd5.myworkdayjobs.com
+    tenant: spgi
+    site: SPGI_Careers
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://spgi.wd5.myworkdayjobs.com/SPGI_Careers/job/Colorado-US/CREDit-Graduate-Program-Analyst---Corporates_332373-2
+  - name: Moody's
+    id: moody-s
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://careers.moodys.com/en/search-jobs
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: requires_connector
+    source_url: https://careers.moodys.com/en/search-jobs
+  - name: Morningstar
+    id: morningstar
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://morningstar.wd5.myworkdayjobs.com/Americas
+    ats: workday
+    host: morningstar.wd5.myworkdayjobs.com
+    tenant: morningstar
+    site: Americas
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://morningstar.wd5.myworkdayjobs.com/en-US/Americas/job/Regional-Sales-Director_REQ-057036
+    notes: Americas job site.
+  - name: FactSet
+    id: factset
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://factset.wd108.myworkdayjobs.com/FactSetCareers
+    ats: workday
+    host: factset.wd108.myworkdayjobs.com
+    tenant: factset
+    site: FactSetCareers
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://factset.wd108.myworkdayjobs.com/FactSetCareers/job/San-Francisco-CA-USA/Regional-Director---Western-Analytics_R33837-1
+  - name: MSCI
+    id: msci
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://careers.msci.com/job-search
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: requires_connector
+    source_url: https://careers.msci.com/job-search
+  - name: Nasdaq
+    id: nasdaq
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://nasdaq.wd1.myworkdayjobs.com/Global_External_Site
+    ats: workday
+    host: nasdaq.wd1.myworkdayjobs.com
+    tenant: nasdaq
+    site: Global_External_Site
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://nasdaq.wd1.myworkdayjobs.com/en-US/Global_External_Site/job/Market-Operations-Overnight-Lead_R0025842
+  - name: Intercontinental Exchange (ICE)
+    id: intercontinental-exchange
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://careers.ice.com/jobs
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: requires_connector
+    source_url: https://careers.ice.com/jobs
+  - name: CME Group
+    id: cme-group
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://cmegroup.wd1.myworkdayjobs.com/cme_careers
+    ats: workday
+    host: cmegroup.wd1.myworkdayjobs.com
+    tenant: cmegroup
+    site: cme_careers
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://cmegroup.wd1.myworkdayjobs.com/en-US/cme_careers/job/Data-Center-Engineer-Consultant_34499
+  - name: Cboe Global Markets
+    id: cboe-global-markets
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://cboe.wd1.myworkdayjobs.com/External_Career_CBOE
+    ats: workday
+    host: cboe.wd1.myworkdayjobs.com
+    tenant: cboe
+    site: External_Career_CBOE
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://cboe.wd1.myworkdayjobs.com/External_Career_CBOE/job/Analyst--Financial-Business-Planning_R-4855
+  - name: DTCC
+    id: dtcc
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://ebxr.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: requires_connector
+    source_url: https://ebxr.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+  - name: Experian
+    id: experian
+    industry: financial_services
+    priority: high
+    enabled: true
+    url: https://jobs.smartrecruiters.com/Experian
+    ats: smartrecruiters
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://jobs.smartrecruiters.com/Experian/744000157573989
+  - name: Equifax
+    id: equifax
+    industry: financial_services
+    priority: high
+    enabled: false
+    url: https://careers.equifax.com/en/jobs/
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: requires_connector
+    source_url: https://careers.equifax.com/en/jobs/
+  - name: TransUnion
+    id: transunion
+    industry: financial_services
+    priority: high
+    enabled: true
+    url: https://transunion.wd5.myworkdayjobs.com/TransUnion
+    ats: workday
+    host: transunion.wd5.myworkdayjobs.com
+    tenant: transunion
+    site: TransUnion
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://transunion.wd5.myworkdayjobs.com/TransUnion/job/Chicago-Illinois/Senior-Director--Head-of-Commercial-Success---US-Consumer-Solutions_19043425
+  - name: FICO
+    id: fico
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://fico.wd1.myworkdayjobs.com/External
+    ats: workday
+    host: fico.wd1.myworkdayjobs.com
+    tenant: fico
+    site: External
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://fico.wd1.myworkdayjobs.com/en-US/External/job/AI-Operations-Analyst_32366-1
+  - name: LexisNexis Risk Solutions
+    id: lexisnexis-risk-solutions
+    industry: financial_services
+    priority: high
+    enabled: true
+    url: https://relx.wd3.myworkdayjobs.com/RiskSolutions
+    ats: workday
+    host: relx.wd3.myworkdayjobs.com
+    tenant: relx
+    site: RiskSolutions
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://relx.wd3.myworkdayjobs.com/en-US/RiskSolutions/job/Remote---USA---Nationwide/Sales-Manager--Commercial-Claims_R119068
+  - name: Broadridge Financial Solutions
+    id: broadridge-financial-solutions
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://broadridge.wd5.myworkdayjobs.com/Careers
+    ats: workday
+    host: broadridge.wd5.myworkdayjobs.com
+    tenant: broadridge
+    site: Careers
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://broadridge.wd5.myworkdayjobs.com/en-US/Careers/job/Phoenix-AZ/Sr-Director----Collective-Investment-Fund-Operation--Hybrid----Phoenix-or-Denver-_JR1085394
+  - name: SS&C Technologies
+    id: ss-c-technologies
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://ssctech.wd1.myworkdayjobs.com/ssctechnologies
+    ats: workday
+    host: ssctech.wd1.myworkdayjobs.com
+    tenant: ssctech
+    site: ssctechnologies
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://ssctech.wd1.myworkdayjobs.com/en-US/ssctechnologies/job/Remote---Florida-US/Client-Account-Specialist_R48226
+  - name: Jack Henry
+    id: jack-henry
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://careers.jackhenry.com/search-jobs
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: requires_connector
+    source_url: https://careers.jackhenry.com/search-jobs
+  - name: nCino
+    id: ncino
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/ncinoinc
+    ats: greenhouse
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/ncinoinc
+  - name: Clearwater Analytics
+    id: clearwater-analytics
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://clearwateranalytics.wd1.myworkdayjobs.com/Clearwater_Analytics_Careers
+    ats: workday
+    host: clearwateranalytics.wd1.myworkdayjobs.com
+    tenant: clearwateranalytics
+    site: Clearwater_Analytics_Careers
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://clearwateranalytics.wd1.myworkdayjobs.com/en-US/Clearwater_Analytics_Careers/job/Software-Development-Engineer-I_R12059
+  - name: LSEG
+    id: lseg
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://lseg.wd3.myworkdayjobs.com/Careers
+    ats: workday
+    host: lseg.wd3.myworkdayjobs.com
+    tenant: lseg
+    site: Careers
+    category: Financial data, exchanges, credit and compliance
+    endpoint_status: indexed_supported_board
+    source_url: https://lseg.wd3.myworkdayjobs.com/Careers/job/Senior-C---Software-Engineer_R0122378
+
+  # --- Insurance and risk management ---
+  - name: USAA
+    id: usaa
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://usaa.wd1.myworkdayjobs.com/USAAJOBSWD
+    ats: workday
+    host: usaa.wd1.myworkdayjobs.com
+    tenant: usaa
+    site: USAAJOBSWD
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://usaa.wd1.myworkdayjobs.com/USAAJOBSWD/job/Phoenix-Campus-Main/Insurance-Sales---Service-Rep---Licensed---Entry-Level-Opportunities---Up-to--2-000-Signing-Bonus_R0122981
+  - name: State Farm
+    id: state-farm
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://jobs.statefarm.com/phoenix/
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://jobs.statefarm.com/phoenix/
+  - name: Allstate
+    id: allstate
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://allstate.wd5.myworkdayjobs.com/allstate_careers
+    ats: workday
+    host: allstate.wd5.myworkdayjobs.com
+    tenant: allstate
+    site: allstate_careers
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://allstate.wd5.myworkdayjobs.com/allstate_careers/job/AZ---Phoenix/Property-Adjuster---Field-Estimating---Phoenix--AZ_R37837
+  - name: Progressive
+    id: progressive
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://careers.progressive.com/jobs/search/
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://careers.progressive.com/jobs/search/
+  - name: Liberty Mutual
+    id: liberty-mutual
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://searchjobs.libertymutualgroup.com/careers/search
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://searchjobs.libertymutualgroup.com/careers/search
+  - name: Travelers
+    id: travelers
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://travelers.wd5.myworkdayjobs.com/External
+    ats: workday
+    host: travelers.wd5.myworkdayjobs.com
+    tenant: travelers
+    site: External
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://travelers.wd5.myworkdayjobs.com/External/job/TX---Richardson/Bilingual-Customer-Service-Rep_R-54255
+  - name: Nationwide
+    id: nationwide
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://nationwide.wd1.myworkdayjobs.com/Nationwide_Career
+    ats: workday
+    host: nationwide.wd1.myworkdayjobs.com
+    tenant: nationwide
+    site: Nationwide_Career
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://nationwide.wd1.myworkdayjobs.com/Nationwide_Career/job/Arizona---Scottsdale/Territory-Management-Representative_101796-1
+  - name: MetLife
+    id: metlife
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://jobs.metlife.com/
+    category: Insurance and risk management
+    endpoint_status: career_url_unverified
+    source_url: https://jobs.metlife.com/
+    notes: Likely official careers portal but inaccessible in this check.
+  - name: Prudential Financial
+    id: prudential-financial
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://pru.wd5.myworkdayjobs.com/Careers
+    ats: workday
+    host: pru.wd5.myworkdayjobs.com
+    tenant: pru
+    site: Careers
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://pru.wd5.myworkdayjobs.com/Careers/job/Thousand-Oaks-CA-USA/Senior-Customer-Service-Associate_R-125058-1
+  - name: New York Life
+    id: new-york-life
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://careers.newyorklife.com/careers
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://careers.newyorklife.com/careers
+  - name: The Hartford
+    id: the-hartford
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://thehartford.wd5.myworkdayjobs.com/Careers_External
+    ats: workday
+    host: thehartford.wd5.myworkdayjobs.com
+    tenant: thehartford
+    site: Careers_External
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://thehartford.wd5.myworkdayjobs.com/Careers_External/job/Scottsdale-AZ/New-Appointment-Sales-Representative--Small-Business_R2627903
+  - name: Chubb
+    id: chubb
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/jobs
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/jobs?latitude=33.43436&longitude=-112.32335&mode=zipcode&radius=25&radiusUnit=MI&workLocationCountryCode=US&zipcode=85323
+  - name: AIG
+    id: aig
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://aig.wd1.myworkdayjobs.com/AIG
+    ats: workday
+    host: aig.wd1.myworkdayjobs.com
+    tenant: aig
+    site: AIG
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://aig.wd1.myworkdayjobs.com/AIG/job/NY-New-York/XMLNAME-2027-Early-Careers--Summer-Intern--Actuarial---United-States--Multiple-Locations_JR2603637-1
+  - name: Aon
+    id: aon
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://jobs.aon.com/jobs
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://jobs.aon.com/jobs
+  - name: Marsh (Marsh McLennan)
+    id: marsh
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://careers.marsh.com/global/en/
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://careers.marsh.com/global/en/
+  - name: WTW
+    id: wtw
+    industry: insurance
+    priority: normal
+    enabled: false
+    url: https://careers.wtwco.com/
+    category: Insurance and risk management
+    endpoint_status: requires_connector
+    source_url: https://careers.wtwco.com/
+  - name: Guardian Life
+    id: guardian-life
+    industry: insurance
+    priority: normal
+    enabled: true
+    url: https://guardianlife.wd5.myworkdayjobs.com/Guardian-Life-Careers
+    ats: workday
+    host: guardianlife.wd5.myworkdayjobs.com
+    tenant: guardianlife
+    site: Guardian-Life-Careers
+    category: Insurance and risk management
+    endpoint_status: indexed_supported_board
+    source_url: https://guardianlife.wd5.myworkdayjobs.com/en-US/Guardian-Life-Careers/job/Remote---United-States/Client-Service-Delivery-Associate-III_R000109354
+
+  # --- Accounting, audit, tax, financial advisory and tax software ---
+  - name: Deloitte
+    id: deloitte
+    industry: accounting_tax
+    priority: high
+    enabled: false
+    url: https://www.deloitte.com/us/en/careers/experienced-professionals.html
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://www.deloitte.com/us/en/careers/experienced-professionals.html?icid=top_experienced-professionals
+  - name: PwC
+    id: pwc
+    industry: accounting_tax
+    priority: high
+    enabled: true
+    url: https://pwc.wd3.myworkdayjobs.com/us_experienced_careers
+    ats: workday
+    host: pwc.wd3.myworkdayjobs.com
+    tenant: pwc
+    site: us_experienced_careers
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://pwc.wd3.myworkdayjobs.com/us_experienced_careers/job/az-phoenix/pwc-private---audit-manager_727106wd
+  - name: EY
+    id: ey
+    industry: accounting_tax
+    priority: high
+    enabled: false
+    url: https://www.ey.com/en_us/careers/job-search
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://www.ey.com/en_us/careers/job-search
+  - name: KPMG
+    id: kpmg
+    industry: accounting_tax
+    priority: high
+    enabled: false
+    url: https://www.kpmguscareers.com/experienced/
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://www.kpmguscareers.com/experienced/
+  - name: Baker Tilly
+    id: baker-tilly
+    industry: accounting_tax
+    priority: high
+    enabled: true
+    url: https://bakertilly.wd5.myworkdayjobs.com/BTCareers
+    ats: workday
+    host: bakertilly.wd5.myworkdayjobs.com
+    tenant: bakertilly
+    site: BTCareers
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://bakertilly.wd5.myworkdayjobs.com/BTCareers/job/USA-AZ-Tempe/Tax-Manager_JR104046
+  - name: RSM US
+    id: rsm-us
+    industry: accounting_tax
+    priority: high
+    enabled: true
+    url: https://rsm.wd1.myworkdayjobs.com/RSMCareers
+    ats: workday
+    host: rsm.wd1.myworkdayjobs.com
+    tenant: rsm
+    site: RSMCareers
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://rsm.wd1.myworkdayjobs.com/RSMCareers/job/Chicago/Global-Growth-Manager_JR122637
+  - name: Grant Thornton
+    id: grant-thornton
+    industry: accounting_tax
+    priority: high
+    enabled: false
+    url: https://ehzq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://ehzq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?source=Indeed
+  - name: BDO USA
+    id: bdo-usa
+    industry: accounting_tax
+    priority: normal
+    enabled: false
+    url: https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/bdoexperiencedcareers/jobs
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/bdoexperiencedcareers/jobs
+  - name: Crowe
+    id: crowe
+    industry: accounting_tax
+    priority: normal
+    enabled: true
+    url: https://crowe.wd12.myworkdayjobs.com/External_Careers
+    ats: workday
+    host: crowe.wd12.myworkdayjobs.com
+    tenant: crowe
+    site: External_Careers
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://crowe.wd12.myworkdayjobs.com/en-US/External_Careers/job/Machine-Learning-Software-Engineer-1_R-71006
+  - name: Forvis Mazars
+    id: forvis-mazars
+    industry: accounting_tax
+    priority: normal
+    enabled: false
+    url: https://www.forvismazars.us/careers/careers-for-experienced-professionals
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://www.forvismazars.us/careers/careers-for-experienced-professionals
+  - name: CohnReznick
+    id: cohnreznick
+    industry: accounting_tax
+    priority: normal
+    enabled: false
+    url: https://www.cohnreznick.com/careers/experienced-professional-opportunities
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://www.cohnreznick.com/careers/experienced-professional-opportunities
+  - name: EisnerAmper
+    id: eisneramper
+    industry: accounting_tax
+    priority: normal
+    enabled: true
+    url: https://eisneramper.wd1.myworkdayjobs.com/EisnerAmper_External
+    ats: workday
+    host: eisneramper.wd1.myworkdayjobs.com
+    tenant: eisneramper
+    site: EisnerAmper_External
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://eisneramper.wd1.myworkdayjobs.com/EisnerAmper_External/job/Remote/Director--Outsourced-Accounting---Application-Success_Req-9740
+  - name: CBIZ
+    id: cbiz
+    industry: accounting_tax
+    priority: normal
+    enabled: false
+    url: https://www.cbiz.com/careers/experienced-professionals
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://www.cbiz.com/careers/experienced-professionals
+  - name: Ryan
+    id: ryan
+    industry: accounting_tax
+    priority: normal
+    enabled: true
+    url: https://ryan.wd1.myworkdayjobs.com/RyanCareers
+    ats: workday
+    host: ryan.wd1.myworkdayjobs.com
+    tenant: ryan
+    site: RyanCareers
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://ryan.wd1.myworkdayjobs.com/RyanCareers/job/Account-Executive--Tax-Software-Sales_R0019871-2
+  - name: H&R Block
+    id: h-r-block
+    industry: accounting_tax
+    priority: high
+    enabled: false
+    url: https://careers.hrblock.com/careers-home/jobs
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://careers.hrblock.com/careers-home/jobs
+  - name: Intuit
+    id: intuit
+    industry: accounting_tax
+    priority: high
+    enabled: false
+    url: https://jobs.intuit.com/en/search-jobs
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: requires_connector
+    source_url: https://jobs.intuit.com/en/search-jobs
+  - name: TaxSlayer
+    id: taxslayer
+    industry: accounting_tax
+    priority: normal
+    enabled: false
+    url: ''
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: career_url_unverified
+    notes: Official careers portal not verified; no URL supplied.
+  - name: Wolters Kluwer
+    id: wolters-kluwer
+    industry: accounting_tax
+    priority: normal
+    enabled: true
+    url: https://wk.wd3.myworkdayjobs.com/External
+    ats: workday
+    host: wk.wd3.myworkdayjobs.com
+    tenant: wk
+    site: External
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://wk.wd3.myworkdayjobs.com/External/job/USA-TX-Remote/Customer-Service-Representative_R0061042
+  - name: Thomson Reuters
+    id: thomson-reuters
+    industry: accounting_tax
+    priority: high
+    enabled: true
+    url: https://thomsonreuters.wd5.myworkdayjobs.com/External_Career_Site
+    ats: workday
+    host: thomsonreuters.wd5.myworkdayjobs.com
+    tenant: thomsonreuters
+    site: External_Career_Site
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://thomsonreuters.wd5.myworkdayjobs.com/en-US/External_Career_Site/job/Analyst_JREQ202842
+  - name: Protiviti
+    id: protiviti
+    industry: accounting_tax
+    priority: normal
+    enabled: true
+    url: https://roberthalf.wd1.myworkdayjobs.com/ProtivitiExperiencedCareers
+    ats: workday
+    host: roberthalf.wd1.myworkdayjobs.com
+    tenant: roberthalf
+    site: ProtivitiExperiencedCareers
+    category: Accounting, audit, tax, financial advisory and tax software
+    endpoint_status: indexed_supported_board
+    source_url: https://roberthalf.wd1.myworkdayjobs.com/en-US/ProtivitiExperiencedCareers/job/PHOENIX/Phoenix-Internal-Audit---Financial-Advisory-Senior-Consultant_JR-260733-1
+
+  # --- Law firms and legal services ---
+  - name: Kirkland & Ellis
+    id: kirkland-ellis
+    industry: legal_services
+    priority: high
+    enabled: false
+    url: https://staffjobsus.kirkland.com/jobs/search
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://staffjobsus.kirkland.com/jobs/search
+  - name: Latham & Watkins
+    id: latham-watkins
+    industry: legal_services
+    priority: normal
+    enabled: false
+    url: https://engage.lwcareers.com/jobs/categories
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://engage.lwcareers.com/jobs/categories
+  - name: Skadden
+    id: skadden
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://skadden.wd5.myworkdayjobs.com/Skadden_Careers
+    ats: workday
+    host: skadden.wd5.myworkdayjobs.com
+    tenant: skadden
+    site: Skadden_Careers
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://skadden.wd5.myworkdayjobs.com/Skadden_Careers/job/Palo-Alto/Research---Knowledge-Analyst_JR_2807
+  - name: Sidley Austin
+    id: sidley-austin
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://sidley.wd501.myworkdayjobs.com/US
+    ats: workday
+    host: sidley.wd501.myworkdayjobs.com
+    tenant: sidley
+    site: US
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://sidley.wd501.myworkdayjobs.com/en-US/US/job/Administrative-Assistant_R01107
+  - name: DLA Piper
+    id: dla-piper
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://dlapiper.wd1.myworkdayjobs.com/dlapiper
+    ats: workday
+    host: dlapiper.wd1.myworkdayjobs.com
+    tenant: dlapiper
+    site: dlapiper
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://dlapiper.wd1.myworkdayjobs.com/en-US/dlapiper/job/Legal-Administrative-Assistant---Disputes_R2026-2680
+  - name: Morgan Lewis
+    id: morgan-lewis
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://morganlewis.wd5.myworkdayjobs.com/morganlewis
+    ats: workday
+    host: morganlewis.wd5.myworkdayjobs.com
+    tenant: morganlewis
+    site: morganlewis
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://morganlewis.wd5.myworkdayjobs.com/morganlewis/job/Business-Development---Marketing-Coordinator--Finance-Practice_R4299
+  - name: Jones Day
+    id: jones-day
+    industry: legal_services
+    priority: normal
+    enabled: false
+    url: https://www.jonesday.com/en/careers/positions
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://www.jonesday.com/en/careers/positions
+  - name: Gibson Dunn
+    id: gibson-dunn
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/gibsondunn
+    ats: greenhouse
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/gibsondunn
+  - name: White & Case
+    id: white-case
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://whitecase.wd1.myworkdayjobs.com/External
+    ats: workday
+    host: whitecase.wd1.myworkdayjobs.com
+    tenant: whitecase
+    site: External
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://whitecase.wd1.myworkdayjobs.com/External/job/New-York/Practice-Assistant_JR101883
+  - name: Cooley
+    id: cooley
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://cooley.wd1.myworkdayjobs.com/Cooley_US_LLP
+    ats: workday
+    host: cooley.wd1.myworkdayjobs.com
+    tenant: cooley
+    site: Cooley_US_LLP
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://cooley.wd1.myworkdayjobs.com/Cooley_US_LLP/job/Palo-Alto/Legal-Support-Specialist_Req5301-2
+  - name: Wilson Sonsini Goodrich & Rosati
+    id: wilson-sonsini-goodrich-rosati
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://wsgr.wd503.myworkdayjobs.com/WSGR
+    ats: workday
+    host: wsgr.wd503.myworkdayjobs.com
+    tenant: wsgr
+    site: WSGR
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://wsgr.wd503.myworkdayjobs.com/WSGR/job/San-Diego/Regional-IT-Coordinator_R1789
+  - name: Simpson Thacher & Bartlett
+    id: simpson-thacher-bartlett
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://stblaw.wd1.myworkdayjobs.com/careers
+    ats: workday
+    host: stblaw.wd1.myworkdayjobs.com
+    tenant: stblaw
+    site: careers
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://stblaw.wd1.myworkdayjobs.com/en-US/careers/job/Marketing---Events-Coordinator_R-2026-1223
+  - name: Ropes & Gray
+    id: ropes-gray
+    industry: legal_services
+    priority: normal
+    enabled: false
+    url: https://www.ropesgrayrecruiting.com/en/US
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://www.ropesgrayrecruiting.com/en/US
+  - name: Goodwin
+    id: goodwin
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://goodwinprocter.wd5.myworkdayjobs.com/External_Careers
+    ats: workday
+    host: goodwinprocter.wd5.myworkdayjobs.com
+    tenant: goodwinprocter
+    site: External_Careers
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://goodwinprocter.wd5.myworkdayjobs.com/en-US/External_Careers/job/San-Francisco/Sr-Manager-Legal-Recruiting_R04372
+  - name: Paul, Weiss
+    id: paul-weiss
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://job-boards.greenhouse.io/paulweiss
+    ats: greenhouse
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://job-boards.greenhouse.io/paulweiss
+  - name: Milbank
+    id: milbank
+    industry: legal_services
+    priority: normal
+    enabled: false
+    url: https://www.milbank.com/en/careers/professional-staff-legal-assistants/administrative-opportunities.html
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://www.milbank.com/en/careers/professional-staff-legal-assistants/administrative-opportunities.html
+  - name: Akin
+    id: akin
+    industry: legal_services
+    priority: normal
+    enabled: false
+    url: https://jobs.silkroad.com/AkinGump/AkinGump
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://jobs.silkroad.com/AkinGump/AkinGump?source=monster.com
+  - name: Baker McKenzie
+    id: baker-mckenzie
+    industry: legal_services
+    priority: normal
+    enabled: false
+    url: https://www.bakermckenzie.com/en/careers/business-professionals
+    category: Law firms and legal services
+    endpoint_status: requires_connector
+    source_url: https://www.bakermckenzie.com/en/careers/business-professionals
+  - name: Clifford Chance
+    id: clifford-chance
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://jobs.smartrecruiters.com/CliffordChance
+    ats: smartrecruiters
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://jobs.smartrecruiters.com/CliffordChance/744000153002629-antitrust-associate?trid=7d1dcdfa-96a8-4e55-bb9c-0db211f5a9b3
+  - name: Epiq
+    id: epiq
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://epiqsystems.wd503.myworkdayjobs.com/Epiq_Careers
+    ats: workday
+    host: epiqsystems.wd503.myworkdayjobs.com
+    tenant: epiqsystems
+    site: Epiq_Careers
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://epiqsystems.wd503.myworkdayjobs.com/en-US/Epiq_Careers/job/Customer-Support-and-Training-Specialist_R0035212
+  - name: Relativity
+    id: relativity
+    industry: legal_services
+    priority: normal
+    enabled: true
+    url: https://kcura.wd1.myworkdayjobs.com/External_Career_Site
+    ats: workday
+    host: kcura.wd1.myworkdayjobs.com
+    tenant: kcura
+    site: External_Career_Site
+    category: Law firms and legal services
+    endpoint_status: indexed_supported_board
+    source_url: https://kcura.wd1.myworkdayjobs.com/en-US/External_Career_Site/job/Senior-Software-Engineer_26-0247
+
+  # --- Mortgage, credit unions and lending ---
+  - name: Fannie Mae
+    id: fannie-mae
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://fanniemae.wd1.myworkdayjobs.com/FannieMaeCareers
+    ats: workday
+    host: fanniemae.wd1.myworkdayjobs.com
+    tenant: fanniemae
+    site: FannieMaeCareers
+    category: Mortgage, credit unions and lending
+    endpoint_status: indexed_supported_board
+    source_url: https://fanniemae.wd1.myworkdayjobs.com/en-US/FannieMaeCareers/job/SF-Risk---Policy---Senior-Associate_JR3011
+  - name: Freddie Mac
+    id: freddie-mac
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://careers.freddiemac.com/us/en/search-results/
+    category: Mortgage, credit unions and lending
+    endpoint_status: requires_connector
+    source_url: https://careers.freddiemac.com/us/en/search-results/?s=1
+  - name: Rocket Companies
+    id: rocket-companies
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://quickenloans.wd5.myworkdayjobs.com/rocket_careers
+    ats: workday
+    host: quickenloans.wd5.myworkdayjobs.com
+    tenant: quickenloans
+    site: rocket_careers
+    category: Mortgage, credit unions and lending
+    endpoint_status: indexed_supported_board
+    source_url: https://quickenloans.wd5.myworkdayjobs.com/rocket_careers/job/Vice-President--Product-Design_R-085462-1
+  - name: United Wholesale Mortgage
+    id: united-wholesale-mortgage
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://uwmcareers.com/
+    category: Mortgage, credit unions and lending
+    endpoint_status: requires_connector
+    source_url: https://uwmcareers.com/?trk=public_profile__posts-text
+  - name: loanDepot
+    id: loandepot
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://jobs.jobvite.com/loandepot/jobs/positions
+    category: Mortgage, credit unions and lending
+    endpoint_status: requires_connector
+    source_url: https://jobs.jobvite.com/loandepot/jobs/positions
+  - name: OneMain Financial
+    id: onemain-financial
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://myhrhome.wd1.myworkdayjobs.com/OneMainCareers
+    ats: workday
+    host: myhrhome.wd1.myworkdayjobs.com
+    tenant: myhrhome
+    site: OneMainCareers
+    category: Mortgage, credit unions and lending
+    endpoint_status: indexed_supported_board
+    source_url: https://myhrhome.wd1.myworkdayjobs.com/OneMainCareers/job/Tempe-AZ/Verification-Manager_R2612-53587
+  - name: Sallie Mae
+    id: sallie-mae
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://sallie-mae.wd5.myworkdayjobs.com/Careers
+    ats: workday
+    host: sallie-mae.wd5.myworkdayjobs.com
+    tenant: sallie-mae
+    site: Careers
+    category: Mortgage, credit unions and lending
+    endpoint_status: indexed_supported_board
+    source_url: https://sallie-mae.wd5.myworkdayjobs.com/Careers/job/New-Castle-DE/Associate--Quality-Assurance_R26_000484-1
+  - name: Navy Federal Credit Union
+    id: navy-federal-credit-union
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://jobs.navyfederal.org/hcmUI/CandidateExperience/en/sites/nfcu
+    category: Mortgage, credit unions and lending
+    endpoint_status: requires_connector
+    source_url: https://jobs.navyfederal.org/hcmUI/CandidateExperience/en/sites/nfcu
+  - name: Desert Financial Credit Union
+    id: desert-financial-credit-union
+    industry: financial_services
+    priority: normal
+    enabled: false
+    url: https://jobs.desertfinancial.com/jobs
+    category: Mortgage, credit unions and lending
+    endpoint_status: requires_connector
+    source_url: https://jobs.desertfinancial.com/jobs
+  - name: BECU
+    id: becu
+    industry: financial_services
+    priority: normal
+    enabled: true
+    url: https://becu.wd1.myworkdayjobs.com/External
+    ats: workday
+    host: becu.wd1.myworkdayjobs.com
+    tenant: becu
+    site: External
+    category: Mortgage, credit unions and lending
+    endpoint_status: indexed_supported_board
+    source_url: https://becu.wd1.myworkdayjobs.com/en-US/External/job/Sr-Employee-Relations---Compliance-Program-Manager_R-13438
+
+  # --- Top technology ---
+  - name: Google (Alphabet)
+    id: google
+    industry: technology
+    priority: high
+    enabled: false
+    url: https://www.google.com/about/careers/applications/jobs/results/
+    category: Top technology
+    endpoint_status: requires_connector
+    source_url: https://www.google.com/about/careers/applications/jobs/results/?hl=en-US
+  - name: Amazon
+    id: amazon
+    industry: technology
+    priority: normal
+    enabled: false
+    url: https://www.amazon.jobs/en/search?country%5B%5D=USA
+    category: Top technology
+    endpoint_status: requires_connector
+    source_url: https://www.amazon.jobs/en/search?country%5B%5D=USA
+  - name: Apple
+    id: apple
+    industry: technology
+    priority: normal
+    enabled: false
+    url: https://jobs.apple.com/en-us/search?location=united-states-USA
+    category: Top technology
+    endpoint_status: requires_connector
+    source_url: https://jobs.apple.com/en-us/search?location=united-states-USA&page=46
+  - name: Meta
+    id: meta
+    industry: technology
+    priority: normal
+    enabled: false
+    url: https://www.metacareers.com/jobs/
+    category: Top technology
+    endpoint_status: career_url_unverified
+    source_url: https://www.metacareers.com/jobs/
+    notes: Likely official careers portal but inaccessible in this check.
+  - name: Netflix
+    id: netflix
+    industry: technology
+    priority: normal
+    enabled: true
+    url: https://netflix.wd108.myworkdayjobs.com/Netflix
+    ats: workday
+    host: netflix.wd108.myworkdayjobs.com
+    tenant: netflix
+    site: Netflix
+    category: Top technology
+    endpoint_status: indexed_supported_board
+    source_url: https://netflix.wd108.myworkdayjobs.com/Netflix/job/Los-Gatos/Administrative-Assistant_JR41567
+  - name: Microsoft
+    id: microsoft
+    industry: technology
+    priority: high
+    enabled: false
+    url: https://careers.microsoft.com/v2/global/en/home.html
+    category: Top technology
+    endpoint_status: requires_connector
+    source_url: https://careers.microsoft.com/v2/global/en/home.html
+  - name: Tesla
+    id: tesla
+    industry: technology
+    priority: normal
+    enabled: false
+    url: https://www.tesla.com/careers
+    category: Top technology
+    endpoint_status: requires_connector
+    source_url: https://www.tesla.com/careers?trk=public_profile__reactions-text
+  - name: NVIDIA
+    id: nvidia
+    industry: technology
+    priority: normal
+    enabled: true
+    url: https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite
+    ats: workday
+    host: nvidia.wd5.myworkdayjobs.com
+    tenant: nvidia
+    site: NVIDIAExternalCareerSite
+    category: Top technology
+    endpoint_status: inherited_config
+    source_url: https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite
+  - name: Databricks
+    id: databricks
+    industry: technology
+    priority: normal
+    enabled: true
+    url: https://boards.greenhouse.io/databricks
+    ats: greenhouse
+    category: Top technology
+    endpoint_status: inherited_config
+    source_url: https://boards.greenhouse.io/databricks
+  - name: Snowflake
+    id: snowflake
+    industry: technology
+    priority: normal
+    enabled: true
+    url: https://jobs.ashbyhq.com/snowflake
+    ats: ashby
+    category: Top technology
+    endpoint_status: inherited_config
+    source_url: https://jobs.ashbyhq.com/snowflake

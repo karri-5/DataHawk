@@ -2,7 +2,7 @@
 
 Reads the **official career-site job feeds** of the companies you list, keeps only **US, full-time,
 data-related** roles **posted recently** that fit your **experience range**, and writes them to
-**`output/jobs.xlsx`**. It runs on GitHub Actions three times a day (and on demand), remembers what it has
+**`output/jobs.xlsx`**. It runs on GitHub Actions once a day at 4:07 PM Arizona time (and on demand), remembers what it has
 seen in a small database, and commits both files back to the repo.
 
 ```
@@ -117,7 +117,7 @@ every Workday company at the same moment, retried once, and gave up. Now:
 * **Unfinished work is remembered.** Descriptions that couldn't be loaded (throttled, per-company limit, time budget) are
   saved as pending and retried next run. Until then the job is listed only if its *title* clearly matches, and is labelled
   `Description unavailable` - never `Not mentioned`.
-* **Time budget:** after 25 minutes (`time_budget_seconds`) remaining Workday companies are `deferred`; the
+* **Time budget:** after 75 minutes (`time_budget_seconds`) remaining Workday companies are `deferred`; the
   longest-unchecked go first next run, so everything gets its turn.
 
 **If a Workday company still fails**, open the Run Summary: *HTTP 429* + *Last error seen* (it records the status,
@@ -144,7 +144,7 @@ other-co:lever:abc-123,rejected,wrong level
 
 ## Schedule
 
-`.github/workflows/job_monitor.yml` runs at 13:17, 18:17 and 23:17 UTC and on manual dispatch (GitHub cron is UTC and
+`.github/workflows/job_monitor.yml` runs at 23:07 UTC (4:07 PM Arizona time) and on manual dispatch (GitHub cron is UTC and
 ignores daylight saving). The commit step runs even when the run fails, so carried-over results and failure counts are kept.
 
 ## Using an AI agent as well

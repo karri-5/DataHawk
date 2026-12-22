@@ -4,10 +4,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
 import yaml
+
+from .netutil import PlatformLimit, RetryPolicy
 
 SUPPORTED_ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "workday")
 _LOCALE = re.compile(r"^[a-z]{2}([-_][A-Za-z]{2})?$")
@@ -28,6 +29,9 @@ class Company:
     region: str = ""      # lever: "eu" for api.eu.lever.co
     enabled: bool = True
     error: str = ""       # set when the entry can't be understood (shown in the Run Summary)
+    key: str = ""         # stable id used in job ids (defaults to the name, lower-cased)
+    h1b_history: str = ""  # employer-level, set by you in companies.yml (kept apart from each job's own policy)
+    h1b_note: str = ""
 
 
 def detect_ats(url: str) -> dict:
@@ -50,13 +54,18 @@ def detect_ats(url: str) -> dict:
         if parts:
             return {"ats": "smartrecruiters", "slug": parts[0]}
     elif host.endswith("myworkdayjobs.com"):
-        site = next((p for p in parts if not _LOCALE.match(p) and p.lower() not in ("job", "jobs")), "")
-        if site:
+        # the site is the first path part after an optional locale (en-US); a site may itself be called "jobs"
+        site = next((p for p in parts if not _LOCALE.match(p)), "")
+        if site and site.lower() != "job":
             return {"ats": "workday", "host": host, "tenant": host.split(".")[0], "site": site}
     raise ConfigError(
         f"can't tell which job platform '{host}' uses. Supported: Greenhouse, Lever, Ashby, "
         f"SmartRecruiters, Workday. Use one of those URLs, or set ats/slug (or host/tenant/site) explicitly."
     )
+
+
+def make_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "company"
 
 
 def load_companies(path: str | Path) -> list[Company]:
@@ -68,10 +77,17 @@ def load_companies(path: str | Path) -> list[Company]:
             out.append(Company(name=f"(entry {i})", error="each entry needs at least a 'name'"))
             continue
         c = Company(name=str(e["name"]).strip(), enabled=bool(e.get("enabled", True)))
+        c.key = make_key(str(e.get("id") or c.name))
+        c.h1b_history = str(e.get("h1b_history") or "").strip()
+        c.h1b_note = str(e.get("h1b_note") or "").strip()
         try:
             info: dict = {}
             if e.get("url"):
-                info = detect_ats(str(e["url"]))
+                try:
+                    info = detect_ats(str(e["url"]))
+                except ConfigError:
+                    if not (e.get("ats") or e.get("slug")):      # explicit fields below can still describe the board
+                        raise
             for key in ("ats", "slug", "host", "tenant", "site", "region"):
                 if e.get(key):
                     info[key] = str(e[key]).strip()
@@ -111,13 +127,17 @@ class Keyword:
 @dataclass
 class Rules:
     # settings
-    workers: int = 6
     http_timeout: int = 25
     max_detail_fetches: int = 150
-    detail_delay: float = 0.4
-    workday_delay: float = 1.0
-    workday_max_jobs: int = 100
-    workday_terms: list[str] = field(default_factory=list)
+    cache_ttl_days: int = 14                 # re-download a cached description after this long
+    prune_days: int = 60                     # forget closed jobs after this long
+    platform_limits: dict[str, PlatformLimit] = field(default_factory=dict)
+    retry: RetryPolicy = field(default_factory=RetryPolicy)
+    throttle_cooldown: float = 240.0         # wait this long, then give throttled companies a second try in the same run
+    throttle_rounds: int = 1                 # how many second tries (0 = off)
+    workday_max_list_jobs: int = 2000        # most postings read from one Workday list
+    workday_stale_pages: int = 2             # stop after this many all-old pages (list is newest-first)
+    workday_fallback_terms: list[str] = field(default_factory=list)
     # location / employment
     include_unknown_location: bool = True
     blocked_employment: list[re.Pattern] = field(default_factory=list)
@@ -140,6 +160,34 @@ class Rules:
     no_sponsor: list[re.Pattern] = field(default_factory=list)
     citizen_only: list[re.Pattern] = field(default_factory=list)
     sponsor_available: list[re.Pattern] = field(default_factory=list)
+    h1b_transfer: list[re.Pattern] = field(default_factory=list)
+    sponsor_conditional: list[re.Pattern] = field(default_factory=list)
+
+
+def _load_limits(raw) -> dict[str, PlatformLimit]:
+    out: dict[str, PlatformLimit] = {"default": PlatformLimit()}
+    for name, v in (raw or {}).items():
+        v = v or {}
+        base = out.get("default", PlatformLimit())
+        out[str(name)] = PlatformLimit(
+            parallel_companies=int(v.get("parallel_companies", base.parallel_companies)),
+            max_concurrent_requests=int(v.get("max_concurrent_requests", base.max_concurrent_requests)),
+            min_interval_seconds=float(v.get("min_interval_seconds", base.min_interval_seconds)),
+            time_budget_seconds=float(v.get("time_budget_seconds", base.time_budget_seconds)),
+        )
+    return out
+
+
+def _load_retry(raw) -> RetryPolicy:
+    r = raw or {}
+    d = RetryPolicy()
+    return RetryPolicy(
+        max_attempts=int(r.get("max_attempts", d.max_attempts)),
+        base_delay=float(r.get("base_delay_seconds", d.base_delay)),
+        max_delay=float(r.get("max_delay_seconds", d.max_delay)),
+        max_retry_after=float(r.get("max_retry_after_seconds", d.max_retry_after)),
+        max_total_wait=float(r.get("max_total_wait_seconds", d.max_total_wait)),
+    )
 
 
 def load_rules(path: str | Path) -> Rules:
@@ -153,13 +201,17 @@ def load_rules(path: str | Path) -> Rules:
     fresh = d.get("freshness") or {}
 
     r = Rules(
-        workers=int(s.get("workers", 6)),
         http_timeout=int(s.get("http_timeout", 25)),
         max_detail_fetches=int(s.get("max_detail_fetches_per_company", 150)),
-        detail_delay=float(s.get("detail_delay_seconds", 0.4)),
-        workday_delay=float(s.get("workday_delay_seconds", 1.0)),
-        workday_max_jobs=int(s.get("workday_max_jobs_per_search", 100)),
-        workday_terms=[str(t) for t in (s.get("workday_search_terms") or ["data"])],
+        cache_ttl_days=int(s.get("cache_ttl_days", 14)),
+        prune_days=int(s.get("prune_closed_after_days", 60)),
+        platform_limits=_load_limits(d.get("platform_limits")),
+        retry=_load_retry(d.get("retry")),
+        throttle_cooldown=float((d.get("retry") or {}).get("second_try_after_seconds", 240)),
+        throttle_rounds=int((d.get("retry") or {}).get("second_try_rounds", 1)),
+        workday_max_list_jobs=int(s.get("workday_max_list_jobs", 2000)),
+        workday_stale_pages=int(s.get("workday_stale_pages", 2)),
+        workday_fallback_terms=[str(t) for t in (s.get("workday_fallback_terms") or [])],
         include_unknown_location=bool(loc.get("include_unknown_location", True)),
         blocked_employment=[_rx(p) for p in emp.get("blocked_employment_types") or []],
         exclude_title=[_rx(p) for p in d.get("exclude_title_patterns") or []],
@@ -178,5 +230,7 @@ def load_rules(path: str | Path) -> Rules:
         no_sponsor=[_rx(p) for p in sp.get("no_sponsorship_patterns") or []],
         citizen_only=[_rx(p) for p in sp.get("citizen_only_patterns") or []],
         sponsor_available=[_rx(p) for p in sp.get("available_patterns") or []],
+        h1b_transfer=[_rx(p) for p in sp.get("h1b_transfer_patterns") or []],
+        sponsor_conditional=[_rx(p) for p in sp.get("conditional_patterns") or []],
     )
     return r

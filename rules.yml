@@ -16,25 +16,44 @@
 # ---------------------------------------------------------------------------
 
 settings:
-  workers: 6                         # companies fetched in parallel
   http_timeout: 25                   # seconds per request
   max_detail_fetches_per_company: 150  # Workday / SmartRecruiters need one extra request per job
-  detail_delay_seconds: 0.4          # politeness delay between those requests
-  workday_delay_seconds: 1.0         # politeness delay between Workday list requests
-  workday_max_jobs_per_search: 100   # per search term, per company
-  # Workday has no "list everything" call that is cheap, so we search by these
-  # words and merge the results. Add words here to widen the net.
-  workday_search_terms:
-    - data engineer
-    - data
-    - etl
-    - analytics
-    - metadata
-    - governance
-    - steward
-    - machine learning
-    - platform engineer
-    - software engineer
+  cache_ttl_days: 14                 # a stored job description is reused for this long, then re-downloaded
+  prune_closed_after_days: 60        # closed jobs are forgotten from the database after this long
+  workday_max_list_jobs: 2000        # most postings read from one Workday list (hitting it is reported as "partial")
+  workday_stale_pages: 2             # Workday lists are newest-first: stop after this many all-too-old pages
+  # Only used when a Workday list is NOT newest-first AND too big to read in full:
+  workday_fallback_terms: [data engineer, data, etl, analytics, governance]
+
+# How hard we may hit each platform. Workday rate-limits shared cloud IPs (GitHub Actions), so it is
+# served strictly one request at a time. Platforms not listed here use "default".
+platform_limits:
+  default:
+    parallel_companies: 4            # companies of this platform worked on at once
+    max_concurrent_requests: 4       # requests in flight at once, across all of them
+    min_interval_seconds: 0.2        # gap between request starts
+  workday:
+    parallel_companies: 1
+    max_concurrent_requests: 1
+    min_interval_seconds: 2.5
+    time_budget_seconds: 4500        # after 75 min, remaining Workday companies wait for the next run (oldest-checked go first)
+  smartrecruiters:
+    parallel_companies: 2
+    max_concurrent_requests: 2
+    min_interval_seconds: 0.6
+
+# What to do when a site answers 429 (too many requests) or 5xx: wait, then retry, doubling the wait each
+# time with random jitter. A "Retry-After" header from the server always wins.
+retry:
+  max_attempts: 5
+  base_delay_seconds: 4
+  max_delay_seconds: 60
+  max_retry_after_seconds: 120       # if the server asks for longer, stop for this run and try next run
+  max_total_wait_seconds: 240
+  # A site that is still throttling after the attempts above is left alone for a while (other companies keep
+  # going), then tried once more in the SAME run - a cooled-down IP often works minutes later. 0 rounds = off.
+  second_try_after_seconds: 240
+  second_try_rounds: 1
 
 # ------------------------------- 0. FRESHNESS ---------------------------------
 freshness:
@@ -75,6 +94,8 @@ exclude_title_patterns:
   - '\bfreelance\b'
   - '\bseasonal\b'
   - '\b(director|vice\s+president|vp|head\s+of|chief|distinguished|fellow)\b'
+  # Sales / recruiting / marketing roles that merely mention "data" in the title or text:
+  - '\b(account\s+(executive|manager|director)|sales\s+(development|representative|executive|manager)|business\s+development|recruit(er|ing)|talent\s+acquisition|customer\s+success)\b'
   # Uncomment to also drop new-grad / entry-level titles:
   # - '\b(new\s+grad(uate)?|entry[\s-]level|university\s+grad)\b'
 
@@ -180,10 +201,19 @@ experience:
   include_unspecified: true   # keep jobs that state no years at all (flagged "Not specified")
 
 # ------------------------------- 5. SPONSORSHIP -------------------------------
-# Every kept job gets a Sponsorship column. Jobs whose label is listed in
-# exclude_labels are DROPPED. Labels used: "No sponsorship", "US citizen / PR only"
-# (also set for security-clearance requirements), "Sponsorship available", "Not mentioned".
-# Jobs that don't mention sponsorship at all are always kept.
+# What the POSTING says about visa sponsorship (employer-level history is a separate column: see
+# h1b_history in companies.yml). Every job gets one of these labels and a suggested Action:
+#
+#   H-1B transfer supported   High priority      explicit mention of accepting H-1B transfers
+#   Sponsorship available     Verify             sponsorship offered, visa type not stated
+#   Not mentioned             Consider applying  nothing said either way
+#   Ambiguous / conditional   Manual review      "may sponsor", "case by case", or the posting contradicts itself
+#   No sponsorship            Low priority       explicitly no sponsorship
+#   US citizen / PR only      Review eligibility citizenship / green card / security clearance required
+#   Description unavailable   Verify manually    the description could not be loaded (never shown as "Not mentioned")
+#
+# Jobs whose label is listed in exclude_labels are moved to the "Excluded (sponsorship)" sheet instead of
+# the Jobs sheet, so you can audit them. Ambiguous / Not mentioned / Description unavailable are never excluded.
 sponsorship:
   exclude_labels:
     - "No sponsorship"
@@ -191,11 +221,14 @@ sponsorship:
   # To keep them visible again (flagged in the column), set:  exclude_labels: []
 
   no_sponsorship_patterns:
-    - '\b(no|not)\b[^.]{0,40}\bsponsor'
-    - "\\b(unable|cannot|can't|can not|won't|will not|does not|do not|doesn't|don't|not able|not willing|not in a position)\\b[^.]{0,30}\\bsponsor"
-    - '\bwithout\b[^.]{0,30}\bsponsor'
-    - '\bsponsor\w*\b[^.]{0,30}\b(not|unavailable)\b[^.]{0,15}(available|offered|provided|possible|supported)'
+    - '\b(no|not)\b[^.;:,]{0,40}\bsponsor'
+    - "\\b(unable|cannot|can't|can not|won't|will not|does not|do not|doesn't|don't|not able|not willing|not in a position)\\b[^.;:,]{0,30}\\bsponsor"
+    - '\bwithout\b[^.;:,]{0,30}\bsponsor'
+    - '\bsponsor\w*\s+(is\s+|are\s+|will\s+be\s+|can\s+be\s+|would\s+be\s+)?(not\b[^.;:,]{0,12}(available|offered|provided|possible|supported)|unavailable)'
     - 'not\s+eligible\s+for\s+(visa\s+)?sponsor'
+    # negated H-1B / visa TRANSFER ("we do not accept H-1B transfers") - must never read as support
+    - "\\b(not|n't|never|unable|cannot|can't|won't|no)\\b[^.;:,]{0,40}\\b(h-?1b|visa)\\s+transfer"
+    - "\\b(not|n't|never|unable|cannot|can't|won't|no)\\b[^.;:,]{0,40}\\btransfer\\w*\\b[^.]{0,25}\\b(visa|h-?1b|sponsorship)"
 
   citizen_only_patterns:
     - '\bu\.?s\.?\s+citizen(ship)?\b[^.]{0,40}\b(required|only|must)\b'
@@ -209,10 +242,26 @@ sponsorship:
     - 'eligib\w+\s+(to\s+obtain|for)\s+(a\s+)?(\w+\s+)?(security\s+)?clearance'
     - 'export\s+control[^.]{0,80}(u\.?s\.?\s+person|citizen)'
 
+  # Explicit H-1B TRANSFER support (best signal for someone already on an H-1B)
+  h1b_transfer_patterns:
+    - '\bh-?1b\s+transfers?\b'
+    - '\btransfer\w*\s+(of\s+)?(your\s+|an?\s+|existing\s+|current\s+)?(h-?1b|visa|sponsorship|work\s+authorization)'
+    - '\b(accept|consider|welcome|support|open\s+to)\w*\b[^.]{0,30}\bh-?1b\b[^.]{0,20}\btransfer'
+    - '\bvisa\s+transfers?\b'
+    - '\b(welcome|accept|consider)\w*\b[^.]{0,40}\b(on|with|holding|holders\s+of)\s+(an?\s+)?h-?1b'
+
+  # Sponsorship that exists but isn't a promise -> "Ambiguous / conditional" (kept, flagged for manual review)
+  conditional_patterns:
+    - '\b(may|might|could|can\s+consider|will\s+consider|would\s+consider|case[\s-]by[\s-]case|on\s+a\s+case)\b[^.]{0,40}\bsponsor'
+    - '\bsponsor\w*\b[^.]{0,40}\b(may|might|case[\s-]by[\s-]case|limited|select(ed)?\s+(roles|candidates)|exceptional|depending|subject\s+to|at\s+(our|the\s+company.s)\s+discretion|if\s+(needed|necessary|required|approved))'
+    - '\b(limited|select(ed)?)\b[^.]{0,20}\bsponsorship'
+
   available_patterns:
     - 'sponsorship\s+(is\s+|are\s+)?(available|offered|provided|supported)'
     - '\b(will|can|may|able\s+to|happy\s+to|open\s+to)\b[^.]{0,20}\b(provide|offer|support|consider)\b[^.]{0,20}\bsponsor'
     - '\bvisa\s+sponsorship\s+(is\s+)?(available|offered|provided)'
+    - '\b(happy|glad|willing|pleased|able|open|ready|eager)\s+to\s+(provide\s+)?sponsor'
+    - '\bwe\s+(do\s+)?sponsor\b'
     - '\b(offer|provide|support)(s|d)?\b[^.]{0,20}\b(visa\s+)?sponsorship'
     - '\bwe\b[^.]{0,15}\bsponsor\w*\b[^.]{0,20}\b(visa|h-?1b|work)'
     - '\bh-?1b\b[^.]{0,30}\b(available|offered|supported|sponsor)'

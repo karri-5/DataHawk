@@ -184,13 +184,27 @@ def check_experience(text: Optional[str], rules: Rules) -> Experience:
 
 
 # ============================================================== sponsorship ===
-NO_SPONSOR = "No sponsorship"
-CITIZEN_ONLY = "US citizen / PR only"
+H1B_TRANSFER = "H-1B transfer supported"
 AVAILABLE = "Sponsorship available"
 NOT_MENTIONED = "Not mentioned"
+AMBIGUOUS = "Ambiguous / conditional"
+NO_SPONSOR = "No sponsorship"
+CITIZEN_ONLY = "US citizen / PR only"
+UNAVAILABLE = "Description unavailable"
 
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
-_SPONSOR_WORD = re.compile(r"sponsor|citizen|permanent\s+resident|green\s+card|clearance|export\s+control", re.I)
+ACTIONS = {
+    H1B_TRANSFER: "High priority",
+    AVAILABLE: "Verify (confirm H-1B transfer)",
+    NOT_MENTIONED: "Consider applying",
+    AMBIGUOUS: "Manual review",
+    NO_SPONSOR: "Low priority",
+    CITIZEN_ONLY: "Review eligibility",
+    UNAVAILABLE: "Verify manually",
+}
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+|;\s*|,\s+(?:but|however|although|though|yet)\s+", re.I)   # one clause at a time
+_SPONSOR_WORD = re.compile(r"sponsor|citizen|permanent\s+resident|green\s+card|clearance|export\s+control|transfer", re.I)
+_NEGATION = re.compile(r"\b(not|never|unable|cannot|no|without|neither|nor)\b|n't\b", re.I)
 _VISA_CONTEXT = re.compile(r"visa|sponsorship|immigration|h-?1b|work\s+(authori|permit)|employment", re.I)
 
 
@@ -198,12 +212,19 @@ _VISA_CONTEXT = re.compile(r"visa|sponsorship|immigration|h-?1b|work\s+(authori|
 class Sponsorship:
     label: str
     note: str
-    rank: int      # 0 not mentioned, 1 available, 2 one restriction, 3 both; the highest wins when merging
+    rank: int      # 0 neutral/positive, 1 ambiguous, 2 one restriction, 3 both; the most restrictive wins when merging
+
+    @property
+    def action(self) -> str:
+        return ACTIONS.get(self.label, ACTIONS.get(self.label.split(" + ")[0], ""))
 
 
 def detect_sponsorship(text: Optional[str], rules: Rules) -> Sponsorship:
-    if not text:
-        return Sponsorship(NOT_MENTIONED, "", 0)
+    """Classifies what the posting itself says about visa sponsorship (job-level policy only;
+    employer-level history lives in a separate column).
+    A description that could not be loaded is 'Description unavailable', never 'Not mentioned'."""
+    if text is None or not text.strip():
+        return Sponsorship(UNAVAILABLE, "Description could not be loaded - verify on the job page.", 0)
     found: dict[str, str] = {}
     text = re.sub(r"\bU\.S\.(A\.)?", "US", text)          # "U.S." must not end a sentence
     for sent in _SENTENCE_SPLIT.split(text):
@@ -211,20 +232,37 @@ def detect_sponsorship(text: Optional[str], rules: Rules) -> Sponsorship:
         if not sent or not _SPONSOR_WORD.search(sent):
             continue
         low = sent.lower()
-        if any(rx.search(low) for rx in rules.no_sponsor):
+        negative = any(rx.search(low) for rx in rules.no_sponsor)
+        if negative:
             found.setdefault(NO_SPONSOR, sent)
         if any(rx.search(low) for rx in rules.citizen_only):
             found.setdefault(CITIZEN_ONLY, sent)
-        if _VISA_CONTEXT.search(low) and any(rx.search(low) for rx in rules.sponsor_available):
-            if not any(rx.search(low) for rx in rules.no_sponsor):
-                found.setdefault(AVAILABLE, sent)
+        if negative or not _VISA_CONTEXT.search(low):
+            continue                                        # a "no" sentence never also counts as a "yes"
+        positive_hit = (any(rx.search(low) for rx in rules.h1b_transfer)
+                        or any(rx.search(low) for rx in rules.sponsor_available))
+        if positive_hit and _NEGATION.search(low):
+            found.setdefault(AMBIGUOUS, sent)               # a negated "yes" is never trusted as a "yes"
+        elif any(rx.search(low) for rx in rules.sponsor_conditional):
+            found.setdefault(AMBIGUOUS, sent)
+        elif any(rx.search(low) for rx in rules.h1b_transfer):
+            found.setdefault(H1B_TRANSFER, sent)
+        elif any(rx.search(low) for rx in rules.sponsor_available):
+            found.setdefault(AVAILABLE, sent)
 
     restrictive = [k for k in (NO_SPONSOR, CITIZEN_ONLY) if k in found]
+    positive = [k for k in (H1B_TRANSFER, AVAILABLE) if k in found]
+    if restrictive and (positive or AMBIGUOUS in found):
+        both = " | ".join(found[k] for k in restrictive + positive + ([AMBIGUOUS] if AMBIGUOUS in found else []))
+        return Sponsorship(AMBIGUOUS, ("Conflicting statements: " + both)[:300], 1)
     if restrictive:
-        note = found[restrictive[0]]
-        return Sponsorship(" + ".join(restrictive), note[:220], 2 + len(restrictive) - 1)
+        return Sponsorship(" + ".join(restrictive), found[restrictive[0]][:220], 2 + len(restrictive) - 1)
+    if AMBIGUOUS in found:
+        return Sponsorship(AMBIGUOUS, found[AMBIGUOUS][:220], 1)
+    if H1B_TRANSFER in found:
+        return Sponsorship(H1B_TRANSFER, found[H1B_TRANSFER][:220], 0)
     if AVAILABLE in found:
-        return Sponsorship(AVAILABLE, found[AVAILABLE][:220], 1)
+        return Sponsorship(AVAILABLE, found[AVAILABLE][:220], 0)
     return Sponsorship(NOT_MENTIONED, "", 0)
 
 

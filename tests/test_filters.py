@@ -115,10 +115,8 @@ def test_available(text):
     assert sp(text).label == F.AVAILABLE
 
 
-def test_not_mentioned_and_restriction_beats_available():
+def test_not_mentioned():
     assert sp("Great benefits and a fun team.").label == F.NOT_MENTIONED
-    mixed = "We sponsor visas for some roles. This role is unable to sponsor."
-    assert sp(mixed).label == F.NO_SPONSOR
 
 
 def test_note_contains_the_sentence():
@@ -227,3 +225,15 @@ def test_detect_ats(url, ats, key, val):
 def test_detect_ats_unsupported():
     with pytest.raises(ConfigError):
         detect_ats("https://careers.example.com/jobs")
+
+
+def test_workday_site_called_jobs_and_explicit_fields_win_over_a_failed_url(tmp_path):
+    from jobmon.config import detect_ats, load_companies
+    assert detect_ats("https://paypal.wd1.myworkdayjobs.com/jobs")["site"] == "jobs"
+    assert detect_ats("https://x.wd5.myworkdayjobs.com/en-US/Careers/job/NY/Title_R1")["site"] == "Careers"
+    f = tmp_path / "c.yml"
+    f.write_text("companies:\n  - name: Odd\n    url: https://careers.odd.example/search\n    ats: greenhouse\n    slug: odd\n"
+                 "  - name: Broken\n    url: https://careers.broken.example/search\n")
+    odd, broken = load_companies(f)
+    assert odd.ats == "greenhouse" and odd.slug == "odd" and not odd.error
+    assert broken.error

@@ -1,7 +1,7 @@
 name: DataHawk
 
 on:
-  # Run it by hand any time: repo -> Actions tab -> "Job Monitor" -> "Run workflow"
+  # Run it by hand any time: repo -> Actions tab -> "DataHawk" -> "Run workflow"
   workflow_dispatch:
     inputs:
       max_age_days:
@@ -9,15 +9,10 @@ on:
         required: false
         default: ""
 
-  # Three automatic runs a day. GitHub cron is always UTC.
-  #   13:17 UTC = morning    (8:17 AM Eastern / 5:17 AM Pacific, standard time)
-  #   18:17 UTC = afternoon  (1:17 PM Eastern / 10:17 AM Pacific)
-  #   23:17 UTC = evening    (6:17 PM Eastern / 3:17 PM Pacific)
-  # Change the hours below to shift them. (Runs can start a few minutes late when GitHub is busy.)
+  # One automatic run a day at 4:07 PM Arizona time (MST, no daylight saving) = 23:07 UTC. GitHub cron is always UTC.
+  # The odd minute is deliberate: runs scheduled exactly on the hour are the ones GitHub delays most.
   schedule:
-    - cron: "17 13 * * *"
-    - cron: "17 18 * * *"
-    - cron: "17 23 * * *"
+    - cron: "7 23 * * *"
 
 permissions:
   contents: write        # needed to commit output/jobs.xlsx back to the repo
@@ -30,7 +25,7 @@ concurrency:
 jobs:
   run-monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -44,20 +39,25 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Writes output/jobs.xlsx, replacing the previous file.
-      # If every company fails, the old file is left untouched and this step fails.
+      # Writes output/jobs.xlsx (replacing the old one) and updates data/datahawk.db.
+      # If every company fails, the workbook still shows each company's earlier results (marked
+      # 'Carried over') and this step is marked failed so you notice.
       - name: Fetch jobs and build Excel
         env:
           JOBMON_MAX_AGE_DAYS: ${{ inputs.max_age_days }}   # empty on scheduled runs -> rules.yml value is used
         run: python -m jobmon
 
-      - name: Commit the new Excel file
+      # The database (data/datahawk.db) is DataHawk's memory: job history, cached descriptions, unfinished
+      # work. It must be committed or the next run starts from scratch. Runs even if the step above failed
+      # (e.g. every company was throttled) so that carried-over results and failure counts are kept.
+      - name: Commit the Excel file and the database
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add output/jobs.xlsx
+          git add output/jobs.xlsx data/datahawk.db
           if git diff --staged --quiet; then
-            echo "Excel file unchanged - nothing to commit."
+            echo "Nothing changed - nothing to commit."
           else
             git commit -m "Update jobs ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git pull --rebase --autostash

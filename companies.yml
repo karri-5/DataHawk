@@ -11,6 +11,8 @@
 # Keep existing job filters and H-1B sponsorship rules in rules.yml; they are not changed here.
 # Check a board from repo root: python -m jobmon --check --only "Baker Tilly"
 # Verify full configuration: python -m jobmon --check
+# Oracle HCM boards are enabled via the built-in Oracle reader (not yet verified against the live sites - run
+#   python -m jobmon --check --only "JPMorgan"   to confirm each one).
 companies:
 
   # --- Banking and credit cards ---
@@ -27,10 +29,10 @@ companies:
     id: jpmorgan-chase
     industry: banking
     priority: high
-    enabled: false
+    enabled: true
     url: https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs
     category: Banking and credit cards
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs?gh_src=greater%2525253ASATX+job+board
   - name: Bank of America
     id: bank-of-america
@@ -85,10 +87,10 @@ companies:
     id: goldman-sachs
     industry: banking
     priority: normal
-    enabled: false
+    enabled: true
     url: https://hdpc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LATERALHIRING
     category: Banking and credit cards
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://hdpc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LATERALHIRING
   - name: Morgan Stanley
     id: morgan-stanley
@@ -146,10 +148,10 @@ companies:
     id: bny
     industry: banking
     priority: normal
-    enabled: false
+    enabled: true
     url: https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers/jobs
     category: Banking and credit cards
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers/jobs
   - name: State Street
     id: state-street
@@ -511,10 +513,10 @@ companies:
     id: aci-worldwide
     industry: payments
     priority: normal
-    enabled: false
+    enabled: true
     url: https://ebwg.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
     category: Payments, fintech and consumer finance
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://ebwg.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
   - name: Marqeta
     id: marqeta
@@ -790,10 +792,10 @@ companies:
     id: edward-jones
     industry: financial_services
     priority: normal
-    enabled: false
+    enabled: true
     url: https://edwardjones-iaynqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs
     category: Investment, wealth and asset management
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://edwardjones-iaynqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs
   - name: Raymond James
     id: raymond-james
@@ -1000,10 +1002,10 @@ companies:
     id: dtcc
     industry: financial_services
     priority: normal
-    enabled: false
+    enabled: true
     url: https://ebxr.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
     category: Financial data, exchanges, credit and compliance
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://ebxr.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
   - name: Experian
     id: experian
@@ -1264,10 +1266,10 @@ companies:
     id: chubb
     industry: insurance
     priority: normal
-    enabled: false
+    enabled: true
     url: https://fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/jobs
     category: Insurance and risk management
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/jobs?latitude=33.43436&longitude=-112.32335&mode=zipcode&radius=25&radiusUnit=MI&workLocationCountryCode=US&zipcode=85323
   - name: AIG
     id: aig
@@ -1394,19 +1396,19 @@ companies:
     id: grant-thornton
     industry: accounting_tax
     priority: high
-    enabled: false
+    enabled: true
     url: https://ehzq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs
     category: Accounting, audit, tax, financial advisory and tax software
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://ehzq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?source=Indeed
   - name: BDO USA
     id: bdo-usa
     industry: accounting_tax
     priority: normal
-    enabled: false
+    enabled: true
     url: https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/bdoexperiencedcareers/jobs
     category: Accounting, audit, tax, financial advisory and tax software
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/bdoexperiencedcareers/jobs
   - name: Crowe
     id: crowe
@@ -1863,10 +1865,10 @@ companies:
     id: navy-federal-credit-union
     industry: financial_services
     priority: normal
-    enabled: false
+    enabled: true
     url: https://jobs.navyfederal.org/hcmUI/CandidateExperience/en/sites/nfcu
     category: Mortgage, credit unions and lending
-    endpoint_status: requires_connector
+    endpoint_status: oracle_hcm_unverified
     source_url: https://jobs.navyfederal.org/hcmUI/CandidateExperience/en/sites/nfcu
   - name: Desert Financial Credit Union
     id: desert-financial-credit-union

@@ -35,6 +35,11 @@ class RateLimited(Exception):
     """The site kept answering 429 (or asked us to wait too long). Not a bug: try again later."""
 
 
+class Blocked(RateLimited):
+    """A bot-protection page (e.g. Cloudflare's 'Security Check') answered instead of the site. Retrying from
+    the same IP cannot help, so we stop at once instead of waiting - and say so plainly."""
+
+
 @dataclass
 class RetryPolicy:
     max_attempts: int = 5            # total tries per request
@@ -50,6 +55,8 @@ class PlatformLimit:
     max_concurrent_requests: int = 4  # requests in flight at once (across all companies)
     min_interval_seconds: float = 0.2  # spacing between request starts
     time_budget_seconds: float = 0.0   # 0 = unlimited; after this, remaining companies wait for the next run
+    per_host: bool = False             # True: the request limits apply to EACH site (host) separately, so different
+                                       # companies can be read in parallel without any one site seeing more traffic
 
 
 @dataclass
@@ -58,6 +65,7 @@ class Metrics:
     requests: int = 0
     retries: int = 0
     rate_limited: int = 0           # HTTP 429 answers
+    blocked: int = 0                # bot-protection pages (not retryable)
     server_errors: int = 0          # 5xx / network errors
     wait_seconds: float = 0.0
     cache_hits: int = 0             # descriptions reused from the database
@@ -72,7 +80,7 @@ class Metrics:
         return self
 
     def as_dict(self) -> dict:
-        return {"requests": self.requests, "retries": self.retries, "http_429": self.rate_limited,
+        return {"requests": self.requests, "retries": self.retries, "http_429": self.rate_limited, "blocked": self.blocked,
                 "server_errors": self.server_errors, "wait_s": round(self.wait_seconds, 1),
                 "cache_hits": self.cache_hits, "details_loaded": self.details_loaded,
                 "details_pending": self.details_pending, "elapsed_s": self.elapsed,
@@ -118,12 +126,13 @@ class Gates:
     def limit(self, platform: str) -> PlatformLimit:
         return self.limits.get(platform) or self.limits.get("default") or PlatformLimit()
 
-    def get(self, platform: str) -> Gate:
+    def get(self, platform: str, host: str = "") -> Gate:
+        lim = self.limit(platform)
+        key = f"{platform}@{host}" if (lim.per_host and host) else platform
         with self._lock:
-            if platform not in self._gates:
-                lim = self.limit(platform)
-                self._gates[platform] = Gate(platform, lim.max_concurrent_requests, lim.min_interval_seconds)
-            return self._gates[platform]
+            if key not in self._gates:
+                self._gates[key] = Gate(key, lim.max_concurrent_requests, lim.min_interval_seconds)
+            return self._gates[key]
 
 
 def parse_retry_after(value: Optional[str]) -> Optional[float]:
@@ -168,6 +177,23 @@ def _snippet(r: requests.Response, n: int = 140) -> str:
         return ""
 
 
+_CHALLENGE = re.compile(r"enable javascript and cookies|security check|just a moment|attention required|cf-chl|"
+                        r"checking your browser|access denied|errors\.edgesuite\.net|request blocked", re.I)
+
+
+def is_challenge(r: requests.Response) -> bool:
+    """True for a bot-protection page (as opposed to the site's own JSON rate-limit answer)."""
+    if r.status_code not in (403, 429, 503):
+        return False
+    ctype = (r.headers.get("Content-Type") or "").lower()
+    if "json" in ctype:
+        return False
+    try:
+        return bool(_CHALLENGE.search((r.text or "")[:3000]))
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
 def _edge(r: requests.Response) -> str:
     """Response headers that reveal WHO answered (CDN / WAF / app) - tells a block from a rate limit."""
     got = [f"{h}={r.headers.get(h)[:40]}" for h in _EDGE_HEADERS if r.headers.get(h)]
@@ -190,6 +216,13 @@ def request_with_backoff(session: requests.Session, gate: Gate, metrics: Metrics
             gate.release()
         metrics.requests += 1
 
+        if resp is not None and is_challenge(resp):
+            metrics.blocked += 1
+            metrics.rate_limited += resp.status_code == 429
+            metrics.last_error = (f"HTTP {resp.status_code}, body: {_snippet(resp)}"
+                                  + (f", headers: {_edge(resp)}" if _edge(resp) else ""))
+            raise Blocked("blocked by bot protection - this IP is refused, retrying will not help "
+                          f"({metrics.last_error})")
         if resp is not None and resp.status_code not in RETRY_STATUS:
             return resp
 

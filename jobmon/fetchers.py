@@ -315,9 +315,77 @@ def fetch_workday(c: Company, ctx: Ctx) -> FetchResult:
     return FetchResult(list(result.jobs.values()), result.complete, notes, close_since)
 
 
+# --------------------------------------------------------- Oracle HCM (CE) ---
+_ORACLE_PAGE = 25
+_ORACLE_API = "https://{host}/hcmRestApi/resources/latest"
+
+
+def fetch_oracle(c: Company, ctx: Ctx) -> FetchResult:
+    """Oracle Recruiting Cloud 'Candidate Experience' sites (JPMorgan, Goldman Sachs, BNY ...). The list is requested
+    newest-first with an exact posting date per job, so we stop once whole pages are older than the freshness window."""
+    rules = ctx.rules
+    api = _ORACLE_API.format(host=c.host)
+    out: dict[str, Job] = {}
+    notes: list[str] = []
+    offset, total, stale, last_date, sorted_ok, head_fresh = 0, None, 0, None, True, False
+    complete, stopped_early, cap = True, False, rules.workday_max_list_jobs
+    while offset < cap:
+        try:
+            r = ctx.get(f"{api}/recruitingCEJobRequisitions", params={
+                "onlyData": "true", "expand": "requisitionList.secondaryLocations",
+                "finder": f"findReqs;siteNumber={c.site},limit={_ORACLE_PAGE},offset={offset},sortBy=POSTING_DATES_DESC"},
+                headers={"Accept": "application/json"})
+            r.raise_for_status()
+        except RateLimited as ex:
+            if not out:
+                raise
+            complete, notes = False, [f"rate limited after {len(out)} postings ({ex}); the rest is read next run"]
+            break
+        item = ((r.json().get("items")) or [{}])[0]
+        reqs = item.get("requisitionList") or []
+        if total is None:
+            total = item.get("TotalJobsCount") or 0
+        fresh_on_page = 0
+        for j in reqs:
+            jid = str(j.get("Id") or "")
+            posted = parse_date(j.get("PostedDate") or j.get("PostingStartDate"))
+            if posted is not None:
+                if last_date is not None and posted > last_date:
+                    sorted_ok = False
+                last_date = posted if last_date is None else min(last_date, posted)
+            if F.is_fresh(posted, rules):
+                fresh_on_page += 1
+            if not jid or jid in out:
+                continue
+            locs = [j.get("PrimaryLocation") or ""] + [(l or {}).get("Name") or "" for l in (j.get("secondaryLocations") or [])]
+            locs = [loc for l in locs if l for loc in split_locations(l)]
+            out[jid] = _job(c, "oracle", jid, j.get("Title"),
+                            f"https://{c.host}/hcmUI/CandidateExperience/en/sites/{c.site}/job/{jid}",
+                            list(dict.fromkeys(locs)), posted, req_id=jid,
+                            country_hint=country_hint_from_code(j.get("PrimaryLocationCountry") or ""),
+                            detail_ref={"host": c.host, "site": c.site, "id": jid})
+        if offset == 0:
+            head_fresh = fresh_on_page > 0
+        offset += len(reqs)                        # advance by what the site really returned (it may cap page size)
+        if rules.max_age_days > 0 and sorted_ok and head_fresh and reqs and fresh_on_page == 0:
+            stale += 1
+            if stale >= rules.workday_stale_pages:
+                stopped_early, notes = True, ["stopped early: list is newest-first and the rest is older than the freshness window"]
+                break
+        else:
+            stale = 0
+        if not reqs or offset >= (total or 0):
+            break
+    else:
+        complete = False
+        notes = [f"read the first {cap} of {total} postings"]
+    close_since = (F.today() - timedelta(days=max(rules.max_age_days, 0))) if stopped_early else None
+    return FetchResult(list(out.values()), complete, notes, close_since)
+
+
 # -------------------------------------------------------------- detail load ---
 def load_detail(job: Job, ctx: Ctx) -> None:
-    """Fills description / location / employment for SmartRecruiters and Workday jobs.
+    """Fills description / location / employment for SmartRecruiters, Workday and Oracle HCM jobs.
     Sets job.detail_state to 'loaded', or 'gone' when the posting no longer exists."""
     ref = job.detail_ref or {}
     if job.ats == "smartrecruiters":
@@ -337,6 +405,23 @@ def load_detail(job: Job, ctx: Ctx) -> None:
         job.url = data.get("postingUrl") or job.url
         if not job.employment:
             job.employment = (data.get("typeOfEmployment") or {}).get("label") or ""
+    elif job.ats == "oracle":
+        r = ctx.get(f"{_ORACLE_API.format(host=ref['host'])}/recruitingCEJobRequisitionDetails", params={
+            "onlyData": "true", "expand": "all", "finder": f'ById;Id="{ref["id"]}",siteNumber={ref["site"]}'},
+            headers={"Accept": "application/json"})
+        if r.status_code in (404, 410):
+            job.detail_state = "gone"
+            return
+        r.raise_for_status()
+        items = r.json().get("items") or []
+        if not items:
+            job.detail_state = "gone"
+            return
+        d = items[0]
+        parts = [html_to_text(d.get(k)) for k in ("ExternalDescriptionStr", "ExternalResponsibilitiesStr",
+                                                  "ExternalQualificationsStr") if d.get(k)]
+        job.description = "\n".join(p for p in parts if p)
+        job.employment = str(d.get("JobSchedule") or d.get("FullTimePartTime") or job.employment or "")
     elif job.ats == "workday":
         r = ctx.get(f"{ref['base']}{ref['path']}", headers={"Accept": "application/json"})
         if r.status_code in (404, 410):
@@ -365,4 +450,5 @@ FETCHERS: dict[str, Callable[[Company, Ctx], FetchResult]] = {
     "ashby": fetch_ashby,
     "smartrecruiters": fetch_smartrecruiters,
     "workday": fetch_workday,
+    "oracle": fetch_oracle,
 }

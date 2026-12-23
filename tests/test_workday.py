@@ -146,6 +146,15 @@ def test_no_second_try_when_the_time_budget_would_run_out(rules, store, clock, m
     assert o.status == "error" and rules.throttle_cooldown not in clock.sleeps
 
 
+def test_bot_protection_page_is_reported_as_blocked_without_retries_or_waiting(rules, store, clock, monkeypatch):
+    server = FakeWorkday([wd_posting(1)], fail_list_at=1, challenge=True)
+    use_session(monkeypatch, FakeSession(server.routes()))
+    o = pipeline.run([WD], rules, store, log=lambda m: None).outcomes[0]
+    assert o.status == "error" and o.message.startswith("BLOCKED") and "Security Check" in o.message
+    assert o.metrics.requests == 1 and o.metrics.retries == 0 and o.metrics.blocked == 1
+    assert clock.sleeps == []                                   # no backoff and no second-try pause
+
+
 # ------------------------------------------------------ descriptions ---
 def test_descriptions_are_cached_between_runs(rules, store, monkeypatch):
     server = FakeWorkday([wd_posting(i) for i in range(3)])

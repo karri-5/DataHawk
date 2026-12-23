@@ -47,8 +47,11 @@ class Relevance:
 
 
 def assess_relevance(title: str, description: Optional[str], rules: Rules) -> Relevance:
+    """A job is relevant when its title clearly says so, OR when its description describes data-engineering work:
+    enough total score, enough *core* signals, at least one *strong* one (pipelines, ETL, warehouse, modeling ...),
+    and no veto phrase (pre-sales / quota language). Merely naming tools (SQL, Snowflake, Spark) is not core."""
     matched: list[str] = []
-    score = 0
+    score = core = strong = 0
     by_title = any(rx.search(title) for rx in rules.title_match)
     if by_title:
         matched.append("title")
@@ -59,8 +62,24 @@ def assess_relevance(title: str, description: Optional[str], rules: Rules) -> Re
     for kw in rules.keywords:
         if kw.rx.search(text):
             score += kw.weight
+            core += 1 if kw.core else 0
+            strong += 1 if kw.strong else 0
             matched.append(kw.label)
-    relevant = by_title or score >= rules.min_score
+    for kw in rules.penalties:
+        if kw.rx.search(text):
+            score += kw.weight                      # weights are negative
+            matched.append("-" + kw.label)
+    title_ok = (not rules.description_title) or any(rx.search(title) for rx in rules.description_title)
+    vetoed = next((v.label for v in rules.vetoes if v.rx.search(text)), None)
+    if vetoed and not by_title:
+        matched.append("VETO:" + vetoed)
+    stack = None
+    if not by_title and title_ok and not vetoed:
+        stack = next((st.name for st in rules.stacks if all(any(rx.search(text) for rx in g) for g in st.groups)), None)
+        if stack:
+            matched.append("stack: " + stack)
+    relevant = by_title or bool(stack) or (title_ok and not vetoed and score >= rules.min_score
+                                           and core >= rules.min_core and strong >= rules.min_strong)
     return Relevance(relevant, score, matched, by_title)
 
 

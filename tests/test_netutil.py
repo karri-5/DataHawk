@@ -139,3 +139,11 @@ def test_gate_limits_concurrency():
     ts = [threading.Thread(target=worker) for _ in range(8)]
     [t.start() for t in ts]; [t.join() for t in ts]
     assert peak[0] <= 2
+
+
+def test_per_host_gates_are_separate_so_one_throttled_site_does_not_pause_the_others():
+    from jobmon.netutil import Gates, PlatformLimit
+    g = Gates({"default": PlatformLimit(), "workday": PlatformLimit(per_host=True, max_concurrent_requests=1)})
+    a, b = g.get("workday", "a.example"), g.get("workday", "b.example")
+    assert a is not b and a is g.get("workday", "a.example")
+    assert g.get("greenhouse", "x") is g.get("greenhouse", "y")        # platforms without per_host still share one gate

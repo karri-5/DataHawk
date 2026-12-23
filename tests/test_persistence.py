@@ -53,9 +53,9 @@ def test_two_requisitions_with_same_title_are_never_blended(rules, store, monkey
 
 def test_different_experience_requirements_stay_separate(rules, store, monkeypatch):
     jobs = [gh_job(1, required="3+ years of experience in data engineering"),
-            gh_job(2, required="6+ years of experience in data engineering")]
+            gh_job(2, required="5+ years of experience in data engineering")]
     res = do_run([GH], rules, store, monkeypatch, serve(jobs), t(20))
-    assert sorted(r.experience for r in res.rows) == ["3+ years", "6+ years"]
+    assert sorted(r.experience for r in res.rows) == ["3+ years", "5+ years"]
 
 
 def test_same_role_in_several_cities_merges_with_all_ids_kept(rules, store, monkeypatch):

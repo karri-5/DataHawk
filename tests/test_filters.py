@@ -26,9 +26,9 @@ def test_plus_years_ok():
     assert e.status == "ok" and e.label == "5+ years"
 
 
-def test_six_years_still_ok_seven_not():
-    assert exp("• 6+ years of experience in data engineering").status == "ok"
-    assert exp("• 7+ years of experience in data engineering").status == "skip"
+def test_five_years_ok_six_not():
+    assert exp("• 5+ years of experience in data engineering").status == "ok"
+    assert exp("• 6+ years of experience in data engineering").status == "skip"
 
 
 def test_preferred_section_is_ignored():
@@ -139,11 +139,28 @@ def test_title_matches(title):
     assert rel(title).by_title, title
 
 
-def test_generic_software_engineer_needs_description():
+DE_DESC = ("You will design and build ETL jobs and data pipelines, own our data warehouse and data modeling, "
+           "and orchestrate workflows with Airflow and dbt on Snowflake and Spark.")
+SALES_DESC = ("Partner with account executives during the sales cycle: run demos and proof-of-concept builds for "
+              "prospects. Strong SQL, Snowflake, Spark and ETL knowledge required.")
+
+
+def test_any_title_qualifies_when_the_description_is_data_engineering_work():
+    for title in ["Software Engineer", "Platform Engineer", "Member of Technical Staff", "Backend Developer"]:
+        r = rel(title, DE_DESC)
+        assert r.relevant and not r.by_title, title
+
+
+def test_naming_tools_is_not_enough_and_sales_language_counts_against():
     assert not rel("Software Engineer", "Build React frontends and REST APIs with Node.").relevant
-    desc = "You will design ETL jobs and data pipelines on Snowflake and Airflow with dbt."
-    r = rel("Software Engineer", desc)
-    assert r.relevant and r.score >= 6 and not r.by_title
+    assert not rel("Software Engineer", "Strong SQL, Snowflake, Spark, Databricks and Tableau skills.").relevant   # tools only
+    r = rel("Solutions Engineer", SALES_DESC)
+    assert not r.relevant and "-sales motion" in r.matched
+
+
+def test_security_and_support_titles_are_judged_by_their_description():
+    assert not rel("Security Engineer", "Respond to incidents and tune SIEM detections.").relevant
+    assert rel("Threat Intelligence Platform Engineer", DE_DESC).relevant        # builds data pipelines: kept
 
 
 def test_unrelated_titles_dropped():
@@ -237,3 +254,55 @@ def test_workday_site_called_jobs_and_explicit_fields_win_over_a_failed_url(tmp_
     odd, broken = load_companies(f)
     assert odd.ats == "greenhouse" and odd.slug == "odd" and not odd.error
     assert broken.error
+
+
+def test_governance_phrases_alone_do_not_qualify_but_pipelines_do():
+    weak = "We improve data quality and data integration across teams. Strong SQL and Tableau skills."
+    assert not rel("Compliance Engineer", weak).relevant                 # no strong signal (pipelines, ETL, warehouse ...)
+    assert rel("Platform Engineer", "Build data pipelines and a data warehouse; own data quality.").relevant
+
+
+def test_pitch_style_sales_text_is_vetoed_even_with_strong_signals():
+    pitch = ("Help customers build ETL and data pipelines on our data warehouse and data lake. You will join the sales "
+             "cycle with account executives and run technical discovery.")
+    r = rel("Solutions Engineer", pitch)
+    assert not r.relevant and "VETO:pre-sales / quota" in r.matched
+    assert rel("Data Engineer", pitch).relevant                          # a clear data title is never vetoed
+
+
+def test_data_center_testing_and_dba_titles_are_not_data_roles():
+    for t in ["Data Center: Infrastructure Engineer II", "UAT Lead, Data Platform", "QA Engineer, Data"]:
+        assert any(rx.search(t) for rx in RULES.exclude_title), t
+    assert not rel("Database Administrator", "").by_title
+    assert rel("Senior Database Engineer", "").by_title
+
+
+USER_TITLES = [
+    "Analytics Developer", "Data & Analytics Developer", "Data Integration Engineer", "ELT Developer",
+    "BI Engineer", "Business Intelligence Developer", "Software Engineer - Data", "Software Engineer – Data",
+    "Data Infrastructure Engineer", "ETL Developer", "Database Developer", "Builder III (Agentic Data Engineering)",
+    "Senior Master Data Engineer", "Data Quality Analyst", "Senior Data Quality Analyst", "Data Custodian",
+    "Data Governance Strategist", "Senior Associate, Data Governance", "Data Steward", "Lead Data Steward",
+    "Metadata Analyst", "Data Catalog Specialist", "Business Systems Analyst (BSA) - Data Warehouse", "Graph Engineer",
+    "Snowflake Database Administrator", "Cloud DBA", "Database Support Engineer", "Analytics Consultant",
+    "Data Engineer", "Senior Data Engineer",
+]
+
+
+def test_every_title_on_the_wanted_list_matches_by_title_and_is_not_excluded():
+    for t in USER_TITLES:
+        assert F.title_is_candidate(t, RULES), f"not a candidate: {t}"
+        assert rel(t, "").by_title, f"no title match: {t}"
+        assert not any(rx.search(t) for rx in RULES.exclude_title), f"excluded: {t}"
+
+
+def test_stack_searches_match_on_the_description_with_any_title():
+    modern = "We run dbt and Airflow to keep our pipelines healthy."
+    gov = "Own Unity Catalog and data lineage; write SQL and Python checks."
+    msft = "Build with Microsoft Fabric and Azure Data Factory; strong ETL skills."
+    for text, name in [(modern, "Modern data stack"), (gov, "Governance as engineering"), (msft, "Microsoft data ecosystem")]:
+        r = rel("Software Engineer", text)
+        assert r.relevant and not r.by_title and f"stack: {name}" in r.matched, name
+    assert not rel("Software Engineer", "We use Snowflake for reporting.").relevant            # second group missing
+    assert not rel("Software Engineer", "Deploy CI pipelines and use Python.").relevant        # no stack tool named
+    assert not rel("Solutions Engineer", modern + " Join the sales cycle with account executives.").relevant   # veto wins

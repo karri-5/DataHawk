@@ -49,7 +49,7 @@ def _check(companies, rules) -> int:
             continue
         m = Metrics()
         try:
-            fr = FETCHERS[c.ats](c, Ctx(session, gates.get(c.ats), m, rules))
+            fr = FETCHERS[c.ats](c, Ctx(session, gates.get(c.ats, c.host), m, rules))
             tail = "" if fr.complete else f"  [INCOMPLETE: {'; '.join(fr.notes)}]"
             print(f"  OK       {c.name}: {c.ats}, {len(fr.jobs)} postings ({m.requests} requests, "
                   f"{m.rate_limited} throttled){tail}")

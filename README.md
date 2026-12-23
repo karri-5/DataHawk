@@ -18,7 +18,7 @@ data/datahawk.db     <- DataHawk's memory (committed by the workflow - don't del
 1. Put these files in your GitHub repo (replace the old ones).
 2. Repo **Settings -> Actions -> General -> Workflow permissions -> Read and write permissions**.
 3. **Actions tab -> DataHawk -> Run workflow.** No secrets are needed.
-   The default window is 2 days, so the first run only shows very recent jobs. For a one-off backlog fill in
+   The default window is 1 day (today and yesterday, about 24 hours), so the first run only shows very recent jobs. For a one-off backlog fill in
    **max_age_days** (e.g. `30`) when you click *Run workflow*.
 
 ## Adding companies
@@ -85,7 +85,7 @@ one clause at a time. By default `No sponsorship` and `US citizen / PR only` go 
 
 ## How filtering works (all in `rules.yml`)
 
-0. **Fresh** - posted within `max_age_days` (default 2). No date on the posting: kept (`include_unknown_date`).
+0. **Fresh** - posted within `max_age_days` (default 1: today and yesterday). No date on the posting: kept (`include_unknown_date`).
 1. **US only** - roles with only non-US locations are dropped; a multi-location role keeps its US cities.
 2. **Full-time only** - no intern / co-op / contract / part-time / temporary; no director / VP titles.
 3. **Data-related** - the title matches `title_match_patterns`, or the description scores at least `min_score`.
@@ -104,7 +104,7 @@ Postings with too little text to compare are never merged. Every posting remains
 Workday rate-limits shared cloud addresses such as GitHub's, and it answers HTTP **429**. Earlier versions called
 every Workday company at the same moment, retried once, and gave up. Now:
 
-* **One request at a time, 2.5 s apart, for all of Workday** (`platform_limits`). When one request is throttled,
+* **One request at a time, 2.5 s apart, for each Workday site** (`platform_limits`). When one request is throttled,
   the *whole platform* pauses - not just that request.
 * **Exponential backoff with random jitter** (4 s, 8 s, 16 s ... up to 60 s), up to 5 tries. A server's
   **`Retry-After`** header always wins; if it asks for more than 2 minutes, DataHawk stops for this run rather than hanging.
@@ -172,3 +172,72 @@ Workday tenants differ a lot in how strict they are (in one real run Salesforce 
 The Run Summary's *Last error seen* column now shows the block page's title and the answering server's headers
 (for example `Server=AkamaiGHost`). If a tenant never works from GitHub Actions, that text tells you whether it is a
 rate limit or an outright block - an outright block needs a different IP (a self-hosted runner), not more retries.
+
+## Speed vs. politeness
+
+Workday is read four companies at a time, but each company's own site still sees at most one request every 2.5
+seconds (`per_host: true` under `platform_limits.workday` in `rules.yml`). Raise `parallel_companies` to go faster;
+lower it, or raise `min_interval_seconds`, if the Run Summary shows more HTTP 429s. A site that throttles is paused
+on its own and does not slow the others.
+
+## When Workday blocks GitHub ("Security Check", Cloudflare)
+
+Many Workday sites sit behind Cloudflare, which shows a "Security Check - Enable JavaScript and cookies" page to
+requests from cloud datacenters such as GitHub Actions. That is a block, not a rate limit: waiting does not help.
+DataHawk now recognizes it, stops after one request per company (status `error`, message `BLOCKED ...`) and moves on,
+so a blocked Workday no longer slows the run. Greenhouse, Ashby and SmartRecruiters are unaffected.
+
+**Test whether your own network is allowed** (one command, from your laptop; `200` means yes):
+
+    curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" -H "Accept: application/json" \
+      -d '{"appliedFacets":{},"limit":1,"offset":0,"searchText":""}' \
+      https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs
+
+**If it prints 200, run DataHawk from your own computer** (home IPs are trusted far more than cloud IPs):
+
+    pip install -r requirements.txt
+    python -m jobmon            # writes output/jobs.xlsx, remembers history in data/datahawk.db
+
+Schedule that line with cron (Linux/macOS) or Task Scheduler (Windows), or install a GitHub *self-hosted runner* on
+that machine and change `runs-on: ubuntu-latest` to `runs-on: self-hosted` in `.github/workflows/job_monitor.yml`.
+Keep the GitHub schedule for Greenhouse/Ashby/SmartRecruiters if you like; the two can share the same database file
+only if you commit it, so pick one place to run everything.
+
+## Tuning what counts as "data-related" (the description decides)
+
+Companies call data engineers many things, so a job is judged mainly by what its **description** says:
+
+* **Title match** (`title_match_patterns`): clearly data titles ("Data Engineer", "Analytics Engineer" ...) pass at once.
+* **Description match, any title**: total score >= `min_score` (6) **and** at least `min_core_hits` (2) keywords marked
+  `core: true` (ETL, data pipelines, data warehouse, data modeling, Airflow/dbt, data governance ...). Naming tools such
+  as SQL, Snowflake or Spark is not core, so a job that only lists tools does not qualify.
+* **`min_strong_hits` (1)**: at least one of the core keywords must be a *strong* one (pipelines, ETL, warehouse,
+  modeling, Airflow/dbt ...). Governance-style phrases alone ("data quality") are not enough.
+* **`vetoes`**: pre-sales / quota / account-executive language blocks the description path entirely (a clear data title
+  still passes), which removes pitch-style "Solutions Engineer" postings.
+* **`stack_searches`**: boolean searches over the description, any title. Each search is groups joined by AND, phrases
+  inside a group joined by OR, e.g. `(dbt OR Airflow OR Databricks OR Snowflake) AND (pipelines OR ETL)`. Three are
+  included (modern data stack, governance as engineering, Microsoft data ecosystem); add your own in `rules.yml`.
+  Vetoes still apply, so pre-sales text cannot qualify. The matching search is shown in *Matched Keywords*.
+* **`penalties`**: sales / pre-sales / demo / proof-of-concept language subtracts from the score, which filters
+  customer-facing "Solutions Engineer" roles without banning their titles.
+* `exclude_title_patterns`: only clearly non-data jobs (internships, directors, marketing, sales, recruiting).
+* `description_title_patterns`: optional; leave empty so any title can qualify. `experience.max_years` (5) and
+  `freshness.max_age_days` (1 = today and yesterday; most sites give a date without a time) are set in the same file.
+* To see why a job was kept or dropped, check the "Dropped because..." column in the Run Summary.
+
+
+## Supported platforms and finding the others
+
+Greenhouse, Lever, Ashby, SmartRecruiters, Workday and **Oracle HCM** ("Candidate Experience" sites such as JPMorgan,
+Goldman Sachs, BNY). The Oracle reader is built from Oracle's public job-board interface but has **not been verified
+against the live sites** - confirm each with `python -m jobmon --check --only "JPMorgan"` before trusting it.
+
+For companies still `enabled: false`, run (on your own computer):
+
+    python -m jobmon.discover            # dry run: which of them use a supported platform, and what else they use
+    python -m jobmon.discover --write    # enable the confirmed ones in companies.yml
+
+It tries the public APIs of the supported platforms under likely names and reads each careers page for platform
+links. A board found under a guessed name can belong to a different company, so check the job count and sample title
+it prints before using `--write`.

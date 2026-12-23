@@ -14,7 +14,7 @@ from .config import Company, Rules
 from .fetchers import FETCHERS, Ctx, load_detail, make_session
 from .locations import evaluate_locations
 from .models import Evaluation, FetchResult, Job, Row
-from .netutil import Gates, Metrics, RateLimited
+from .netutil import Blocked, Gates, Metrics, RateLimited
 from .similarity import sketch, similarity
 from .store import Known, Store
 
@@ -141,16 +141,20 @@ def process_company(company: Company, rules: Rules, gates: Gates, known: dict[st
         out.message = "skipped: this platform's time budget for the run was used up (goes first next run)"
         return out
 
-    ctx = Ctx(make_session(), gates.get(company.ats), out.metrics, rules)
+    ctx = Ctx(make_session(), gates.get(company.ats, company.host), out.metrics, rules)
     try:
         fr: FetchResult = FETCHERS[company.ats](company, ctx)
+    except Blocked as ex:
+        out.status, out.message = "error", f"BLOCKED, nothing read: {ex}"
+        out.metrics.finish()
+        return out
     except RateLimited as ex:
         out.status, out.message = "error", f"rate limited, nothing read ({ex}); will retry next run"
         out.metrics.finish()
         return out
     except requests.HTTPError as ex:
         code = ex.response.status_code if ex.response is not None else "?"
-        hint = " (board not found - check the slug/URL)" if code == 404 else ""
+        hint = " (board not found - check the slug/URL)" if code in (404, 422) else ""
         out.status, out.message = "error", f"HTTP {code}{hint}"
         out.metrics.last_error = out.metrics.last_error or out.message
         out.metrics.finish()
@@ -308,7 +312,7 @@ def merge_rows(rows: list[Row]) -> list[Row]:
 # --------------------------------------------------------------------- run ---
 def _worth_second_try(out: CompanyOutcome) -> bool:
     """Throttled (HTTP 429) and left with little or nothing: error, or partial with unread postings."""
-    return out.status in ("error", "partial") and out.metrics.rate_limited > 0
+    return out.status in ("error", "partial") and out.metrics.rate_limited > 0 and out.metrics.blocked == 0
 
 
 def _better(new: CompanyOutcome, old: CompanyOutcome) -> bool:

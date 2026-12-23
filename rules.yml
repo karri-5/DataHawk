@@ -5,7 +5,7 @@
 # YAML so backslashes work as-is:  '\bdata\s+engineer'
 #
 # How a job is judged, in order:
-#   0. Fresh              (posted within the last max_age_days - default 2)
+#   0. Fresh              (posted within the last max_age_days - default 1)
 #   1. US only            (location rules below)
 #   2. Full-time only     (blocked_employment_types + exclude_title_patterns)
 #   3. Data-related       (relevance: title match OR description score)
@@ -26,17 +26,24 @@ settings:
   workday_fallback_terms: [data engineer, data, etl, analytics, governance]
 
 # How hard we may hit each platform. Workday rate-limits shared cloud IPs (GitHub Actions), so it is
-# served strictly one request at a time. Platforms not listed here use "default".
+# served one request at a time PER SITE. Platforms not listed here use "default".
 platform_limits:
   default:
     parallel_companies: 4            # companies of this platform worked on at once
     max_concurrent_requests: 4       # requests in flight at once, across all of them
     min_interval_seconds: 0.2        # gap between request starts
   workday:
-    parallel_companies: 1
+    per_host: true                   # limits below apply to EACH company's own Workday site, not to all of them together
+    parallel_companies: 4            # four different companies at once; any single site still sees 1 request per 2.5s
     max_concurrent_requests: 1
     min_interval_seconds: 2.5
     time_budget_seconds: 4500        # after 75 min, remaining Workday companies wait for the next run (oldest-checked go first)
+  oracle:                            # Oracle Recruiting Cloud sites (JPMorgan, Goldman Sachs, BNY ...)
+    per_host: true
+    parallel_companies: 3
+    max_concurrent_requests: 1
+    min_interval_seconds: 1.0
+    time_budget_seconds: 1800
   smartrecruiters:
     parallel_companies: 2
     max_concurrent_requests: 2
@@ -57,7 +64,8 @@ retry:
 
 # ------------------------------- 0. FRESHNESS ---------------------------------
 freshness:
-  max_age_days: 2            # keep jobs posted within the last N days (2 = today, yesterday and the day before). 0 = no limit
+  max_age_days: 1            # keep jobs posted within the last N days (1 = today and yesterday, i.e. about the last 24 hours;
+                             # most sites give only a date, not a time). 0 = no limit
   include_unknown_date: true # keep jobs whose platform gives no posting date (flagged by an empty Date Posted)
 
 # ------------------------------- 1. LOCATION ---------------------------------
@@ -82,7 +90,7 @@ employment:
     - 'apprentice'
 
 # Titles matching any of these are dropped (internships, contract roles, and very
-# senior org-level roles that would never match your 1-6 year range anyway).
+# senior org-level roles that would never match your 1-5 year range anyway).
 exclude_title_patterns:
   - '\bintern(ship)?s?\b'
   - '\bco-?op\b'
@@ -94,6 +102,9 @@ exclude_title_patterns:
   - '\bfreelance\b'
   - '\bseasonal\b'
   - '\b(director|vice\s+president|vp|head\s+of|chief|distinguished|fellow)\b'
+  - '\bdata\s*cent(er|re)s?\b'
+  - '\b(user\s+acceptance|uat|qa|tester|testing)\b'
+  - '\b(marketing|designer|legal\s+counsel|paralegal|attorney|nurse|teller|banker)\b'
   # Sales / recruiting / marketing roles that merely mention "data" in the title or text:
   - '\b(account\s+(executive|manager|director)|sales\s+(development|representative|executive|manager)|business\s+development|recruit(er|ing)|talent\s+acquisition|customer\s+success)\b'
   # Uncomment to also drop new-grad / entry-level titles:
@@ -132,6 +143,35 @@ relevance:
     - 'business\s+intelligence'
     - '\binsights?\b'
     - '\bquant\b'
+    - '\bdba\b'
+    - '\bgraph\b'
+    - '\bcustodian\b'
+
+  # Optional: restrict which titles may qualify through the DESCRIPTION score. Leave empty (recommended) so a job
+  # with ANY title is judged by what its description says - companies call data engineers many different things.
+  description_title_patterns: []
+
+  # Description path: total score must reach min_score AND at least min_core_hits keywords marked `core: true`
+  # must appear. "Core" = what data engineers actually do. Naming tools (SQL, Snowflake, Spark) is not core.
+  min_core_hits: 2
+  # ...and at least this many of them must be `strong: true` (building/running pipelines, warehouses, models).
+  # Governance-style phrases alone ("data quality", "data integration") are not enough.
+  min_strong_hits: 1
+
+  # Boolean STACK searches over the description (any title): a job qualifies when EVERY group below has at least one
+  # of its phrases present (AND between groups, OR inside a group). The vetoes below still apply.
+  stack_searches:
+    - name: Modern data stack
+      all_of: [[dbt, Airflow, Databricks, Snowflake], [pipelines, ETL]]
+    - name: Governance as engineering
+      all_of: [[Unity Catalog, Great Expectations, schema drift, data lineage], [SQL, Python]]
+    - name: Microsoft data ecosystem
+      all_of: [[Microsoft Fabric, Azure Data Factory, Delta Live Tables], [data modeling, ETL]]
+
+  # Sales-motion phrases: if the description contains one, it can NOT qualify through the description path
+  # (a clear data title still can). Filters pre-sales "Solutions Engineer" roles that copy their product's pitch.
+  vetoes:
+    - {label: pre-sales / quota, pattern: '\b(pre-?sales|quota|sales\s+cycle|account\s+executives?|go-to-market|technical\s+discovery)\b'}
 
   # A title match alone is enough - no description needed.
   title_match_patterns:
@@ -148,28 +188,40 @@ relevance:
     - '\bbi\s+(engineer|developer|analyst)\b'
     - '\bgovernance\b.{0,30}\b(analyst|associate|specialist|lead|engineer)\b'
     - '\b(master|reference)\s+data\b'
-    - '\bdatabase\s+(engineer|developer|administrator)\b'
+    - '\bdatabase\s+(engineer|developer)\b'
+    # Titles worth including besides the classic "Data Engineer":
+    - '\b(data\s*(&|and)\s*)?analytics\s+(developer|consultant)\b'
+    - '\bdata\s+(custodian|integration)\b'
+    - '\b(elt|etl)\s+developer\b'
+    - '\bsoftware\s+engineer.{0,6}data\b'
+    - '\bdatabase\s+(support\s+engineer|developer)\b'
+    - '\b(snowflake|cloud)\s+(database\s+administrator|dba)\b'
+    - '\bdba\b.{0,25}\b(snowflake|cloud)\b'
+    - '\bgraph\s+(engineer|developer|database)\b'
+    - 'knowledge\s+graph'
+    - '\bbusiness\s+systems?\s+analyst\b.{0,40}\bdata\b'
+    - '\bagentic\s+data\b'
     # Uncomment to treat these as a match from the title alone:
     # - '\bdata\s+scientist\b'
     # - 'machine\s+learning\s+engineer'
 
   # Description scoring: each pattern that appears (at least once) adds its weight.
   keywords:
-    - {label: ETL/ELT,              weight: 3, pattern: '\b(etl|elt)\b'}
-    - {label: data pipelines,       weight: 3, pattern: 'data\s+pipelines?'}
-    - {label: data engineering,     weight: 3, pattern: 'data\s+engineer(ing|s)?\b'}
-    - {label: data warehouse,       weight: 3, pattern: 'data\s*ware\s*hous(e|es|ing)'}
-    - {label: data lake/lakehouse,  weight: 3, pattern: 'data\s*lake(house)?s?'}
-    - {label: data governance,      weight: 3, pattern: 'data\s+governance'}
-    - {label: data catalog,         weight: 3, pattern: 'data\s+catalog'}
-    - {label: data lineage,         weight: 2, pattern: '(data\s+)?lineage'}
+    - {label: ETL/ELT,              weight: 3, pattern: '\b(etl|elt)\b', core: true, strong: true}
+    - {label: data pipelines,       weight: 3, pattern: 'data\s+pipelines?', core: true, strong: true}
+    - {label: data engineering,     weight: 3, pattern: 'data\s+engineer(ing|s)?\b', core: true, strong: true}
+    - {label: data warehouse,       weight: 3, pattern: 'data\s*ware\s*hous(e|es|ing)', core: true, strong: true}
+    - {label: data lake/lakehouse,  weight: 3, pattern: 'data\s*lake(house)?s?', core: true, strong: true}
+    - {label: data governance,      weight: 3, pattern: 'data\s+governance', core: true}
+    - {label: data catalog,         weight: 3, pattern: 'data\s+catalog', core: true}
+    - {label: data lineage,         weight: 2, pattern: '(data\s+)?lineage', core: true}
     - {label: metadata,             weight: 2, pattern: 'meta[\s-]?data'}
-    - {label: data quality,         weight: 2, pattern: 'data\s+quality'}
-    - {label: data modeling,        weight: 2, pattern: 'data\s+model(l)?ing'}
-    - {label: data stewardship,     weight: 3, pattern: 'data\s+steward'}
-    - {label: master data,          weight: 2, pattern: 'master\s+data'}
-    - {label: dbt,                  weight: 3, pattern: '\bdbt\b'}
-    - {label: Airflow,              weight: 2, pattern: '\bairflow\b'}
+    - {label: data quality,         weight: 2, pattern: 'data\s+quality', core: true}
+    - {label: data modeling,        weight: 2, pattern: 'data\s+model(l)?ing', core: true, strong: true}
+    - {label: data stewardship,     weight: 3, pattern: 'data\s+steward', core: true}
+    - {label: master data,          weight: 2, pattern: 'master\s+data', core: true}
+    - {label: dbt,                  weight: 3, pattern: '\bdbt\b', core: true, strong: true}
+    - {label: Airflow,              weight: 2, pattern: '\bairflow\b', core: true, strong: true}
     - {label: Spark,                weight: 2, pattern: '\b(pyspark|apache\s+spark|spark)\b'}
     - {label: Databricks,           weight: 2, pattern: '\bdatabricks\b'}
     - {label: Snowflake,            weight: 2, pattern: '\bsnowflake\b'}
@@ -179,13 +231,19 @@ relevance:
     - {label: Kafka/streaming,      weight: 1, pattern: '\b(kafka|kinesis|flink|pub/?sub|streaming)\b'}
     - {label: Hadoop/Hive,          weight: 1, pattern: '\b(hadoop|hive|presto|trino)\b'}
     - {label: feature store/MLOps,  weight: 2, pattern: 'feature\s+store|\bmlops\b'}
-    - {label: ML data pipelines,    weight: 2, pattern: '(ml|machine\s+learning|ai)\s+(data\s+)?pipelines?'}
+    - {label: ML data pipelines,    weight: 2, pattern: '(ml|machine\s+learning|ai)\s+(data\s+)?pipelines?', core: true, strong: true}
     - {label: analytics engineering,weight: 3, pattern: 'analytics\s+engineer'}
     - {label: BI tools,             weight: 1, pattern: '\b(tableau|power\s*bi|looker)\b'}
     - {label: SQL,                  weight: 1, pattern: '\bsql\b'}
-    - {label: data integration,     weight: 2, pattern: 'data\s+(integration|ingestion|transformation|migration)'}
-    - {label: Informatica/Talend,   weight: 2, pattern: '\b(informatica|talend|ssis|datastage|fivetran|matillion)\b'}
-    - {label: Collibra/Alation,     weight: 3, pattern: '\b(collibra|alation|purview|atlan)\b'}
+    - {label: data integration,     weight: 2, pattern: 'data\s+(integration|ingestion|transformation|migration)', core: true}
+    - {label: Informatica/Talend,   weight: 2, pattern: '\b(informatica|talend|ssis|datastage|fivetran|matillion)\b', core: true, strong: true}
+    - {label: Collibra/Alation,     weight: 3, pattern: '\b(collibra|alation|purview|atlan)\b', core: true}
+
+  # Customer-facing / sales language SUBTRACTS (pre-sales "solutions engineers" often name the same tools).
+  penalties:
+    - {label: sales motion,        weight: 4, pattern: '\b(pre-?sales|quota|sales\s+cycle|prospects?|account\s+executives?|go-to-market|revenue\s+target)\b'}
+    - {label: customer demos/POCs, weight: 3, pattern: '\b(demos?|proofs?[\s-]of[\s-]concept|technical\s+discovery|customer[\s-]facing|technical\s+evangelis\w+)\b'}
+    - {label: support/ticket work, weight: 2, pattern: '\b(support\s+tickets?|ticket\s+queue|on-?call\s+support\s+for\s+customers)\b'}
 
   # Small bonus when the TITLE itself contains these (helps "Software Engineer, Data").
   title_boost:
@@ -195,7 +253,7 @@ relevance:
 # ------------------------------- 4. EXPERIENCE --------------------------------
 experience:
   min_years: 1          # drop jobs whose stated requirement tops out below this
-  max_years: 6          # drop jobs whose REQUIRED minimum is above this
+  max_years: 5          # drop jobs whose REQUIRED minimum is above this
   # Only REQUIRED experience counts. Years mentioned under "Preferred", "Nice to
   # have", "Bonus", "a plus", etc. are ignored, so "Preferred: 8+ years" won't hide a job.
   include_unspecified: true   # keep jobs that state no years at all (flagged "Not specified")
